@@ -603,7 +603,7 @@ FORM f_exibir_alv.
           lo_col ?= lo_cols->get_column( 'QTD_EM_OT' ).
           lo_col->set_short_text( 'Em OT' ).
           lo_col->set_medium_text( 'Qtd em OT aberta' ).
-          lo_col->set_long_text( 'Quantidade em OT de regularização aberta' ).
+          lo_col->set_long_text( 'Quantidade em OT de regulariz. aberta' ).
           lo_col ?= lo_cols->get_column( 'QTD_PEND' ).
           lo_col->set_short_text( 'Pendente' ).
           lo_col->set_medium_text( 'Qtd pendente' ).
@@ -623,7 +623,7 @@ FORM f_exibir_alv.
           lo_col ?= lo_cols->get_column( 'LENUM' ).
           lo_col->set_short_text( 'UD' ).
           lo_col->set_medium_text( 'UD da OT' ).
-          lo_col->set_long_text( 'UD de origem da OT de regularização' ).
+          lo_col->set_long_text( 'UD de origem da OT de regulariz.' ).
           lo_col ?= lo_cols->get_column( 'LGTOR' ).
           lo_col->set_short_text( 'Portão' ).
           lo_col->set_medium_text( 'Portão' ).
@@ -639,11 +639,11 @@ FORM f_exibir_alv.
           lo_col ?= lo_cols->get_column( 'QTD_PALETE' ).
           lo_col->set_short_text( 'Qtd palete' ).
           lo_col->set_medium_text( 'Qtd por palete' ).
-          lo_col->set_long_text( 'Paletização (MLGN) na unidade do item' ).
+          lo_col->set_long_text( 'Paletização (MLGN) na unid. do item' ).
           lo_col ?= lo_cols->get_column( 'PALET_MLGN' ).
           lo_col->set_short_text( 'Palet.MLGN' ).
           lo_col->set_medium_text( 'Paletização MLGN' ).
-          lo_col->set_long_text( 'Paletização como está na MLGN (qtd + unidade)' ).
+          lo_col->set_long_text( 'Paletização na MLGN (qtd + unidade)' ).
         CATCH cx_salv_not_found INTO lx_nf.
       ENDTRY.
       go_alv->display( ).
