@@ -300,7 +300,13 @@
      <SPRSL>P</SPRSL>
      <ARBGB>ZSEPEX</ARBGB>
      <MSGNR>048</MSGNR>
-     <TEXT>Material &amp;1 lote &amp;2: &amp;3 quant(s) do lote indisponíveis (OT aberta / posição bloqueada)</TEXT>
+     <TEXT>Material &amp;1 lote &amp;2: &amp;3 UD(s) do lote com OT aberta (ex.: UD &amp;4) - ver LT23/LT22</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>049</MSGNR>
+     <TEXT>Material &amp;1 lote &amp;2: &amp;3 quant(s) em posição bloqueada p/ saída (ex.: &amp;4) - LS03N</TEXT>
     </T100>
    </T100>
   </asx:values>

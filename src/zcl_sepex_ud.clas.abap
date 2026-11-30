@@ -45,6 +45,11 @@ CLASS zcl_sepex_ud DEFINITION
         !ev_sem_quant TYPE xfeld
         "! quants do lote descartados por OT aberta ou posição bloqueada
         !ev_qtd_indisp TYPE i
+        "! detalhe dos descartados: por OT aberta na UD / posição bloqueada
+        !ev_qtd_ot    TYPE i
+        !ev_qtd_bloq  TYPE i
+        !ev_exemplo_ot   TYPE lenum
+        !ev_exemplo_bloq TYPE string
       RAISING
         zcx_sepex.
 
@@ -78,7 +83,14 @@ CLASS zcl_sepex_ud DEFINITION
            END OF ty_lqua.
     TYPES ty_t_lqua TYPE STANDARD TABLE OF ty_lqua WITH DEFAULT KEY.
 
+    "! Remove os quants indisponíveis e devolve o motivo: UD com OT aberta
+    "! (origem ou destino) ou posição bloqueada para saída
     CLASS-METHODS filtrar_disponiveis
+      EXPORTING
+        !ev_qtd_ot    TYPE i
+        !ev_qtd_bloq  TYPE i
+        !ev_exemplo_ot   TYPE lenum
+        !ev_exemplo_bloq TYPE string
       CHANGING
         !ct_lqua TYPE ty_t_lqua.
 ENDCLASS.
@@ -130,23 +142,31 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
              skzse TYPE lagp-skzse,
              spgru TYPE lagp-spgru,
            END OF lty_lagp.
-    DATA: lt_ltap TYPE STANDARD TABLE OF lty_ltap,
-          lt_lagp TYPE STANDARD TABLE OF lty_lagp,
-          ls_lagp TYPE lty_lagp.
+    DATA: lt_ltap  TYPE STANDARD TABLE OF lty_ltap,
+          lt_lagp  TYPE STANDARD TABLE OF lty_lagp,
+          ls_lagp  TYPE lty_lagp,
+          lt_com_ud TYPE ty_t_lqua.
     FIELD-SYMBOLS <ls_lqua> TYPE ty_lqua.
 
+    CLEAR: ev_qtd_ot, ev_qtd_bloq, ev_exemplo_ot, ev_exemplo_bloq.
     DELETE ct_lqua WHERE verme <= 0.
     IF ct_lqua IS INITIAL.
       RETURN.
     ENDIF.
 
-    " OTs abertas que usam a UD como origem ou destino
-    SELECT lgnum vlenr nlenr FROM ltap INTO TABLE lt_ltap
-      FOR ALL ENTRIES IN ct_lqua
-      WHERE lgnum = ct_lqua-lgnum
-        AND pquit = space
-        AND ( vlenr = ct_lqua-lenum OR nlenr = ct_lqua-lenum ).
-    SORT lt_ltap BY lgnum vlenr nlenr.
+    " OTs abertas que usam a UD como origem ou destino. Só para quants
+    " com UD: um LENUM vazio no FOR ALL ENTRIES casaria com todo item de
+    " OT sem UD (avulso), inflando a leitura
+    lt_com_ud = ct_lqua.
+    DELETE lt_com_ud WHERE lenum IS INITIAL.
+    IF lt_com_ud IS NOT INITIAL.
+      SELECT lgnum vlenr nlenr FROM ltap INTO TABLE lt_ltap
+        FOR ALL ENTRIES IN lt_com_ud
+        WHERE lgnum = lt_com_ud-lgnum
+          AND pquit = space
+          AND ( vlenr = lt_com_ud-lenum OR nlenr = lt_com_ud-lenum ).
+      SORT lt_ltap BY lgnum vlenr nlenr.
+    ENDIF.
 
     " Bloqueios da posição (saída e geral)
     SELECT lgnum lgtyp lgpla skzua skzue skzsa skzse spgru
@@ -166,6 +186,10 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
             WITH KEY lgnum = <ls_lqua>-lgnum nlenr = <ls_lqua>-lenum.
         ENDIF.
         IF sy-subrc = 0.
+          ev_qtd_ot = ev_qtd_ot + 1.
+          IF ev_exemplo_ot IS INITIAL.
+            ev_exemplo_ot = <ls_lqua>-lenum.
+          ENDIF.
           DELETE ct_lqua.
           CONTINUE.
         ENDIF.
@@ -176,6 +200,10 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
       IF sy-subrc = 0 AND ( ls_lagp-skzua IS NOT INITIAL
                          OR ls_lagp-skzsa IS NOT INITIAL
                          OR ls_lagp-spgru IS NOT INITIAL ).
+        ev_qtd_bloq = ev_qtd_bloq + 1.
+        IF ev_exemplo_bloq IS INITIAL.
+          ev_exemplo_bloq = |{ <ls_lqua>-lgtyp }/{ <ls_lqua>-lgpla } ({ ls_lagp-skzua }{ ls_lagp-skzsa } { ls_lagp-spgru })|.
+        ENDIF.
         DELETE ct_lqua.
       ENDIF.
     ENDLOOP.
@@ -194,7 +222,8 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
           lv_meins_wm TYPE meins.
     FIELD-SYMBOLS <ls_lqua> TYPE ty_lqua.
 
-    CLEAR: et_ud, ev_falta, ev_falta_avulso, ev_lhmg1, ev_sem_quant, ev_qtd_indisp.
+    CLEAR: et_ud, ev_falta, ev_falta_avulso, ev_lhmg1, ev_sem_quant, ev_qtd_indisp,
+           ev_qtd_ot, ev_qtd_bloq, ev_exemplo_ot, ev_exemplo_bloq.
     lv_resto = iv_menge.
     IF lv_resto <= 0.
       RETURN.
@@ -258,7 +287,11 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
       ENDLOOP.
     ENDIF.
 
-    filtrar_disponiveis( CHANGING ct_lqua = lt_lqua ).
+    filtrar_disponiveis( IMPORTING ev_qtd_ot       = ev_qtd_ot
+                                   ev_qtd_bloq     = ev_qtd_bloq
+                                   ev_exemplo_ot   = ev_exemplo_ot
+                                   ev_exemplo_bloq = ev_exemplo_bloq
+                         CHANGING  ct_lqua         = lt_lqua ).
     ev_qtd_indisp = ev_qtd_indisp - lines( lt_lqua ).
     IF lt_lqua IS INITIAL.
       ev_falta = lv_resto.
