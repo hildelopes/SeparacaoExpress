@@ -38,7 +38,7 @@ docs/                  especificação, análises, decisões, apresentação e r
 | `ZSEPEX_D_*`, `ZSEPEX_*` | Domínios / elementos | Status (0,1,2,3,4,5,9), origem (I/A), tipo de volume (U/E), dias, quantidade, tipo de depósito do avulso, reabastecimento automático, UD parcial, prefixo da fila RF |
 | `EZSEPEX_CAB` | Bloqueio | Por depósito + remessa |
 | `ZSEPEX_EXP` | Autorização (**criar na SU21, não vem pelo abapGit**) | ACTVT (01 liberar, 03 exibir, 16 regularizar, 85 desfazer) + LGNUM |
-| `ZSEPEX` | Mensagens | 000 a 049 |
+| `ZSEPEX` | Mensagens | 000 a 050 |
 
 ### Código
 

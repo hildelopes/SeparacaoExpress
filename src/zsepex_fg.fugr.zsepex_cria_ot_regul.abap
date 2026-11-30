@@ -330,8 +330,14 @@ FUNCTION zsepex_cria_ot_regul.
                                                           iv_lgbzo     = lv_lgbzo
                                                           iv_fila_pref = ls_criada-pref
                                                           iv_commit    = space ).
-              lo_log->add_msg( iv_msgty = 'I' iv_msgno = '040' iv_msgv1 = lv_tanum
+              lo_log->add_msg( iv_msgty = 'S' iv_msgno = '040' iv_msgv1 = lv_tanum
                                iv_msgv2 = lv_lgtor iv_msgv3 = lv_lgbzo iv_msgv4 = lv_queue ).
+              IF ls_criada-pref IS INITIAL.
+                " Sem prefixo na ZSEPEX_T_PAR (FILA_PAL_PREF / FILA_AVS_PREF)
+                " a OT fica na fila determinada pelo WM
+                lo_log->add_msg( iv_msgty = 'W' iv_msgno = '050' iv_msgv1 = lv_tanum
+                                 iv_msgv2 = lv_queue iv_msgv3 = ls_criada-tipo ).
+              ENDIF.
             CATCH zcx_sepex INTO lx_portao.
               " Falha no portão/fila não desfaz a OT (já gravada pela
               " L_TO_CREATE_MULTIPLE): fica como aviso no log
