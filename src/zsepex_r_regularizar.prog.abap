@@ -212,6 +212,11 @@ FORM f_criar_ots_cabs USING    pt_cab   TYPE zsepex_t_cab_tt
       ls_saida-tknum  = ls_cab-tknum.
       ls_saida-vbeln  = ls_cab-vbeln.
       ls_saida-msg    = ls_return-message.
+      " Mensagem vinda de função do WM / exit (fora da classe ZSEPEX):
+      " mostra a classe e o número para localizar a origem
+      IF ls_return-id IS NOT INITIAL AND ls_return-id <> 'ZSEPEX'.
+        ls_saida-msg = |{ ls_return-id } { ls_return-number }: { ls_return-message }|.
+      ENDIF.
       APPEND ls_saida TO ct_msg.
     ENDLOOP.
   ENDLOOP.
