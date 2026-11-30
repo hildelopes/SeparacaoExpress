@@ -542,42 +542,40 @@ CLASS zcl_sepex_wm IMPLEMENTATION.
     IF iv_fila IS NOT INITIAL.
       lv_nome  = iv_fila.
       lv_queue = iv_fila.
-      IF 1 = 1.
-        IF lv_queue <> lv_queue_atual.
-          CALL FUNCTION 'L_RFMON_TO_REASSIGN'
-            EXPORTING
-              iv_lgnum           = iv_lgnum
-              iv_tanum           = iv_tanum
-              iv_queue           = lv_queue
-              iv_nocheck         = space
-            EXCEPTIONS
-              queue_not_existing = 1
-              to_complete        = 2
-              to_not_existing    = 3
-              error_message      = 4
-              OTHERS             = 5.
-          CASE sy-subrc.
-            WHEN 0.
-              rv_queue = lv_queue.
-            WHEN 1.
-              lv_erro_fila = 'X'.
-              lv_msg = 'fila não cadastrada (T346 / LRF1)'.
-            WHEN 2.
-              lv_erro_fila = 'X'.
-              lv_msg = 'OT já confirmada'.
-            WHEN 3.
-              lv_erro_fila = 'X'.
-              lv_msg = 'OT inexistente'.
-            WHEN OTHERS.
-              lv_erro_fila = 'X'.
-              IF sy-msgid IS NOT INITIAL.
-                MESSAGE ID sy-msgid TYPE 'S' NUMBER sy-msgno
-                  WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO lv_msg.
-              ELSE.
-                lv_msg = 'erro na L_RFMON_TO_REASSIGN'.
-              ENDIF.
-          ENDCASE.
-        ENDIF.
+      IF lv_queue <> lv_queue_atual.
+        CALL FUNCTION 'L_RFMON_TO_REASSIGN'
+          EXPORTING
+            iv_lgnum           = iv_lgnum
+            iv_tanum           = iv_tanum
+            iv_queue           = lv_queue
+            iv_nocheck         = space
+          EXCEPTIONS
+            queue_not_existing = 1
+            to_complete        = 2
+            to_not_existing    = 3
+            error_message      = 4
+            OTHERS             = 5.
+        CASE sy-subrc.
+          WHEN 0.
+            rv_queue = lv_queue.
+          WHEN 1.
+            lv_erro_fila = 'X'.
+            lv_msg = 'fila não cadastrada (T346 / LRF1)'.
+          WHEN 2.
+            lv_erro_fila = 'X'.
+            lv_msg = 'OT já confirmada'.
+          WHEN 3.
+            lv_erro_fila = 'X'.
+            lv_msg = 'OT inexistente'.
+          WHEN OTHERS.
+            lv_erro_fila = 'X'.
+            IF sy-msgid IS NOT INITIAL.
+              MESSAGE ID sy-msgid TYPE 'S' NUMBER sy-msgno
+                WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO lv_msg.
+            ELSE.
+              lv_msg = 'erro na L_RFMON_TO_REASSIGN'.
+            ENDIF.
+        ENDCASE.
       ENDIF.
     ENDIF.
 
