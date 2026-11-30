@@ -73,6 +73,8 @@ TYPES: BEGIN OF ty_ot_lista,
          bdatu   TYPE ltak-bdatu,
          qdatu   TYPE datum,
          qname   TYPE uname,
+         volume  TYPE zsepex_volume,
+         tipo_vol TYPE zsepex_tipo_vol,
        END OF ty_ot_lista.
 DATA: gt_saida TYPE STANDARD TABLE OF ty_saida,
       gt_ots   TYPE STANDARD TABLE OF ty_ot_lista,
@@ -767,7 +769,13 @@ FORM f_listar_ots.
            tapos TYPE tapos,
            vltyp TYPE ltap-vltyp,
            vlpla TYPE ltap-vlpla,
-         END OF lty_ltap.
+         END OF lty_ltap,
+         BEGIN OF lty_vol,
+           tanum    TYPE tanum,
+           tapos    TYPE tapos,
+           volume   TYPE zsepex_volume,
+           tipo_vol TYPE zsepex_tipo_vol,
+         END OF lty_vol.
   DATA: lo_sel    TYPE REF TO cl_salv_selections,
         lt_rows   TYPE salv_t_row,
         lv_row    TYPE i,
@@ -781,6 +789,8 @@ FORM f_listar_ots.
         ls_ltak   TYPE lty_ltak,
         lt_ltap   TYPE STANDARD TABLE OF lty_ltap,
         ls_ltap   TYPE lty_ltap,
+        lt_vol    TYPE STANDARD TABLE OF lty_vol,
+        ls_vol    TYPE lty_vol,
         lo_cols   TYPE REF TO cl_salv_columns_table,
         lo_col    TYPE REF TO cl_salv_column_table,
         lo_events TYPE REF TO cl_salv_events_table,
@@ -843,6 +853,13 @@ FORM f_listar_ots.
     WHERE lgnum = p_lgnum
       AND tanum = gt_ots-tanum.
   SORT lt_ltap BY lgnum tanum tapos.
+  " Volume (HU) gravado pelo RF Express (ZSEPEXRF)
+  SELECT tanum tapos volume tipo_vol
+    FROM zsepex_t_vol INTO TABLE lt_vol
+    FOR ALL ENTRIES IN gt_ots
+    WHERE lgnum = p_lgnum
+      AND tanum = gt_ots-tanum.
+  SORT lt_vol BY tanum tapos.
   LOOP AT gt_ots ASSIGNING <ls_lista>.
     READ TABLE lt_ltak INTO ls_ltak WITH KEY lgnum = p_lgnum tanum = <ls_lista>-tanum
                                     BINARY SEARCH.
@@ -858,6 +875,12 @@ FORM f_listar_ots.
     IF sy-subrc = 0.
       <ls_lista>-vltyp = ls_ltap-vltyp.
       <ls_lista>-vlpla = ls_ltap-vlpla.
+    ENDIF.
+    READ TABLE lt_vol INTO ls_vol WITH KEY tanum = <ls_lista>-tanum
+                                           tapos = <ls_lista>-tapos BINARY SEARCH.
+    IF sy-subrc = 0.
+      <ls_lista>-volume   = ls_vol-volume.
+      <ls_lista>-tipo_vol = ls_vol-tipo_vol.
     ENDIF.
   ENDLOOP.
   SORT gt_ots BY vbeln tanum tapos.
@@ -886,6 +909,14 @@ FORM f_listar_ots.
           lo_col->set_short_text( 'Pos.origem' ).
           lo_col->set_medium_text( 'Posição de origem' ).
           lo_col->set_long_text( 'Posição de origem da UD' ).
+          lo_col ?= lo_cols->get_column( 'VOLUME' ).
+          lo_col->set_short_text( 'HU' ).
+          lo_col->set_medium_text( 'HU (volume)' ).
+          lo_col->set_long_text( 'HU lida no RF Express (volume)' ).
+          lo_col ?= lo_cols->get_column( 'TIPO_VOL' ).
+          lo_col->set_short_text( 'Tp vol' ).
+          lo_col->set_medium_text( 'Tipo volume' ).
+          lo_col->set_long_text( 'Tipo do volume (U = UD, E = avulso)' ).
           lo_col ?= lo_cols->get_column( 'PQUIT' ).
           lo_col->set_short_text( 'Item conf' ).
           lo_col->set_medium_text( 'Item confirmado' ).

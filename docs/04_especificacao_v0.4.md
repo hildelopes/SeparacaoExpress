@@ -94,7 +94,7 @@ Total WM = total MM em todas as linhas. LX23 fecha em zero.
 | `ZSEPEX_R_PENDENCIAS` | `ZSEPEX03` | Pendências com idade e destaque acima de `DIAS_ALERTA`, totais por carga e por data de PGI, versão de fechamento com `LQUA` negativa em `9EX`, envio por e-mail (job diário). |
 | `ZSEPEX_R_SINCRONIZAR` | `ZSEPEX04` | Job (30 min): lê `LTAP` das OTs de regularização (`PQUIT`, `NISTM`, `NDIFA`), atualiza `QTD_REGUL`, status 4 e 5; lê `VBUK-WBSTK` da remessa de transferência para `DT_PGI` e status 3; detecta estorno de PGI → status 9. |
 | (SM30) | — | Manutenção de `ZSEPEX_T_PAR` e `ZSEPEX_T_PAR_LT` gerada pela SE54. |
-| `ZSEPEX_RF` (pool de módulos, padrão `ZWMRF0002`) | `ZSEPEXRF` | RF de regularização: lista as OTs de regularização da carga ou da OT lida; operador lê a **UD** (validada contra `LTAP-VLENR` do item); quantidade parcial pede a **etiqueta de HU pré-impressa**; confirma o item (`L_TO_CONFIRM`) e grava `ZSEPEX_T_VOL`. Substitui a LM05 no Express, para que a conferência de expedição tenha os volumes. |
+| `ZSEPEX_RF` (pool de módulos, padrão `ZWMRF0002`/`ZWMRF0013`) + `ZCL_SEPEX_RF` | `ZSEPEXRF` | RF de regularização **dirigido pela fila** (`LRF_WKQU`): próxima OT de regularização Express aberta da fila do operador (ou OT digitada); um item por vez; o operador lê a **HU pré-impressa** (validada na VEKP: existe, vazia, sem remessa, não usada, embalagem `VHILM`), Enter confirma o item (`L_TO_CONFIRM` só daquele item, quantidade editável com diferença) e grava `ZSEPEX_T_VOL`; ao fechar a OT busca a próxima. Substitui a LM05 no Express, para que a conferência de expedição tenha os volumes. |
 
 ### 4.4 Demais
 
@@ -132,15 +132,17 @@ Novo parâmetro `I_EXPRESS` → novo campo `ZWM_ICENTROS-EXPRESS` (append struct
 
 A carga Express entra na `ZWMT011` **só para liberar o faturamento no dia 31**. A
 conferência de expedição continua obrigatória e acontece no carregamento, nos dias
-seguintes. Como a remessa já tem PGI, não há HU SAP: o volume do Express é a **UD** do
-palete inteiro ou a **etiqueta de HU pré-impressa** colada em quantidade parcial, ambas
-gravadas em `ZSEPEX_T_VOL` pelo RF de regularização (ver 4.3, `ZSEPEX_RF`).
+seguintes. Como a remessa já tem PGI, não é possível embalar nela: o volume do Express é a **HU
+pré-impressa** lida no RF por item da OT (UD inteira ou avulso), gravada em `ZSEPEX_T_VOL`
+pelo RF de regularização (ver 4.3, `ZSEPEX_RF`), sem alterar VEKP/VEPO. A carga pode ser
+mista: remessas normais (HU da VEKP) e Express (`ZSEPEX_T_VOL`) na mesma conferência.
 
 | Ponto do `ZWMRF0002` | Alteração para carga Express (existe `ZSEPEX_T_CAB` com o `TKNUM`) |
 |---|---|
-| `F_VERIFICA_SAIDA_MERCADORIA` | Não aplicar E05 (saída já efetuada) nem E20 (pendência de OT): a saída é esperada e a OT virtual está confirmada |
-| `F_CREATE_NEW_VERSAO` | Montar `ZTWM_CONF_OV_U/D` a partir de `ZSEPEX_T_VOL` (volume, remessa, item, material, lote, quantidade) em vez de `VEKP/VEPO` |
-| Leitura do volume (`WA_9001-HU`) | Aceitar UD ou etiqueta; validação contra `ZTWM_CONF_OV_U` como hoje |
+| `F_VERIFICA_DT` | Novo `F_REMESSAS_EXPRESS`: remessas da carga em `ZSEPEX_T_CAB` (status ≠ 9) em `WA_9000-EXPRESS`; ordena `LIPS`/`MLGN` para os `BINARY SEARCH` |
+| `F_VERIFICA_SAIDA_MERCADORIA` | Remessa Express: não aplicar E05 (saída já efetuada) nem E20 (pendência de OT); as demais remessas da carga continuam validadas |
+| `F_CREATE_NEW_VERSAO` | Depois das HUs da `VEKP/VEPO`, novo `F_VOLUMES_EXPRESS` acrescenta `ZTWM_CONF_OV_U/D` a partir de `ZSEPEX_T_VOL` (volume, remessa, item, material, lote, quantidade convertida para a UM WM ou básica) |
+| Leitura do volume (`WA_9001-HU`) | Sem alteração: a HU do Express está em `ZTWM_CONF_OV_U` como as demais |
 | `F_ENCERRAR` | Sem alteração |
 
 `ZWMR0007` (monitor de conferência) não muda: lê as mesmas tabelas.

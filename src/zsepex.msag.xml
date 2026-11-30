@@ -326,6 +326,102 @@
      <MSGNR>052</MSGNR>
      <TEXT>Mat. &amp;1 lote &amp;2: paletização &amp;3 sem conversão p/ &amp;4; tudo tratado como avulso</TEXT>
     </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>053</MSGNR>
+     <TEXT>Usuário &amp;1 sem fila RF ativa no depósito &amp;2 (LRFMD)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>054</MSGNR>
+     <TEXT>Nenhuma OT Express aberta na fila &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>055</MSGNR>
+     <TEXT>OT &amp;1 não é de regularização Express</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>056</MSGNR>
+     <TEXT>HU &amp;1 não existe (VEKP)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>057</MSGNR>
+     <TEXT>HU &amp;1 já usada no volume da OT &amp;2/&amp;3</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>058</MSGNR>
+     <TEXT>HU &amp;1 já vinculada a remessa/objeto</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>059</MSGNR>
+     <TEXT>HU &amp;1 com embalagem &amp;2, esperada &amp;3</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>060</MSGNR>
+     <TEXT>Item &amp;1/&amp;2 confirmado na HU &amp;3</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>061</MSGNR>
+     <TEXT>OT &amp;1 concluída (&amp;2 itens)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>062</MSGNR>
+     <TEXT>Erro ao confirmar item &amp;1/&amp;2: &amp;3</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>063</MSGNR>
+     <TEXT>Quantidade informada maior que a do item (&amp;1 &amp;2)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>064</MSGNR>
+     <TEXT>Confirmar com diferença de &amp;1 &amp;2?</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>065</MSGNR>
+     <TEXT>HU &amp;1 já contém itens (VEPO)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>066</MSGNR>
+     <TEXT>Item &amp;1/&amp;2 já confirmado</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>067</MSGNR>
+     <TEXT>Sair do RF?</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>068</MSGNR>
+     <TEXT>Pular item sem confirmar?</TEXT>
+    </T100>
    </T100>
   </asx:values>
  </asx:abap>

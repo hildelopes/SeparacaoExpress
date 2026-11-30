@@ -21,6 +21,7 @@ PARAMETERS: p_lgnum TYPE lgnum            DEFAULT 'DFC' OBLIGATORY,
             p_udpar TYPE zsepex_ud_parcial,
             p_filap TYPE zsepex_fila_reg DEFAULT 'SEPARA',
             p_filaa TYPE zsepex_fila_reg DEFAULT 'AVULSO',
+            p_vhilm TYPE vhilm            DEFAULT '423423',
             p_dias  TYPE zsepex_dias      DEFAULT 7,
             p_email TYPE ad_smtpadr,
             p_ativo TYPE xfeld            DEFAULT 'X'.
@@ -73,6 +74,7 @@ FORM f_carregar.
   ls_par-ud_parcial    = p_udpar.
   ls_par-fila_pal      = p_filap.
   ls_par-fila_avs      = p_filaa.
+  ls_par-vhilm         = p_vhilm.
   ls_par-dias_alerta   = p_dias.
   ls_par-email_dest    = p_email.
   ls_par-ativo         = p_ativo.
@@ -116,6 +118,7 @@ FORM f_carregar.
   WRITE: / '  UD parcial        :', ls_par-ud_parcial.
   WRITE: / '  Fila paletes      :', ls_par-fila_pal.
   WRITE: / '  Fila avulso       :', ls_par-fila_avs.
+  WRITE: / '  Embalagem HU (RF) :', ls_par-vhilm.
   WRITE: / '  Dias alerta       :', ls_par-dias_alerta.
   WRITE: / '  E-mail            :', ls_par-email_dest.
   WRITE: / '  Ativo             :', ls_par-ativo.
