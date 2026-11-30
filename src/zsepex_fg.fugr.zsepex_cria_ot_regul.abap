@@ -66,7 +66,11 @@ FUNCTION zsepex_cria_ot_regul.
         lx_portao  TYPE REF TO zcx_sepex,
         ls_ret     TYPE bapiret2,
         lt_ud_pal  TYPE zsepex_t_ud_tt,
-        lt_ud_avs  TYPE zsepex_t_ud_tt.
+        lt_ud_avs  TYPE zsepex_t_ud_tt,
+        lv_sem_quant TYPE xfeld,
+        lv_indisp  TYPE i,
+        lv_tipos   TYPE string,
+        ls_lgtyp   TYPE zsepex_t_par_lt.
 
   TYPES: BEGIN OF lty_criada,
            tanum   TYPE tanum,
@@ -109,7 +113,7 @@ FUNCTION zsepex_cria_ot_regul.
         IF lv_pend <= 0.
           CONTINUE.
         ENDIF.
-        CLEAR: lt_ud, lv_falta, lv_falta_avs, lv_lhmg1.
+        CLEAR: lt_ud, lv_falta, lv_falta_avs, lv_lhmg1, lv_sem_quant, lv_indisp.
         zcl_sepex_ud=>selecionar( EXPORTING iv_lgnum = i_lgnum
                                             iv_matnr = ls_itm-matnr
                                             iv_werks = ls_itm-werks
@@ -123,7 +127,9 @@ FUNCTION zsepex_cria_ot_regul.
                                   IMPORTING et_ud    = lt_ud
                                             ev_falta = lv_falta
                                             ev_falta_avulso = lv_falta_avs
-                                            ev_lhmg1 = lv_lhmg1 ).
+                                            ev_lhmg1 = lv_lhmg1
+                                            ev_sem_quant  = lv_sem_quant
+                                            ev_qtd_indisp = lv_indisp ).
         LOOP AT lt_ud INTO ls_ud.
           " Vincula a UD ao item da remessa (campo LGORT guarda o do item)
           ls_ud-lgort = ls_itm-lgort.
@@ -148,13 +154,31 @@ FUNCTION zsepex_cria_ot_regul.
         ENDLOOP.
         IF lv_falta > 0.
           e_itens_pend = e_itens_pend + 1.
+          " Nada encontrado: diz onde procurou (tipos da ZSEPEX_T_PAR_LT e
+          " avulso) ou quantos quants do lote estão travados
+          IF lv_sem_quant = 'X'.
+            CLEAR lv_tipos.
+            LOOP AT lt_lgtyp INTO ls_lgtyp.
+              IF lv_tipos IS INITIAL.
+                lv_tipos = ls_lgtyp-lgtyp.
+              ELSE.
+                lv_tipos = |{ lv_tipos }/{ ls_lgtyp-lgtyp }|.
+              ENDIF.
+            ENDLOOP.
+            lo_log->add_msg( iv_msgty = 'W' iv_msgno = '047' iv_msgv1 = ls_itm-matnr
+                             iv_msgv2 = ls_itm-charg iv_msgv3 = lv_tipos
+                             iv_msgv4 = ls_par-lgtyp_avs ).
+          ELSEIF lt_ud IS INITIAL AND lv_indisp > 0.
+            lo_log->add_msg( iv_msgty = 'W' iv_msgno = '048' iv_msgv1 = ls_itm-matnr
+                             iv_msgv2 = ls_itm-charg iv_msgv3 = lv_indisp ).
+          ENDIF.
           " Paletes inteiros que faltam nas posições
           IF lv_lhmg1 > 0 AND lv_falta >= lv_lhmg1.
             lv_falta_pal = lv_falta - lv_falta_avs.
             lo_log->add_msg( iv_msgty = 'W' iv_msgno = '035' iv_msgv1 = ls_itm-matnr
                              iv_msgv2 = ls_itm-charg iv_msgv3 = lv_falta_pal
                              iv_msgv4 = ls_itm-meins ).
-          ELSEIF lv_falta_avs = 0.
+          ELSEIF lv_falta_avs = 0 AND lv_sem_quant = space AND NOT ( lt_ud IS INITIAL AND lv_indisp > 0 ).
             lo_log->add_msg( iv_msgty = 'W' iv_msgno = '027' iv_msgv1 = ls_itm-matnr
                              iv_msgv2 = ls_itm-charg iv_msgv3 = lv_falta iv_msgv4 = ls_itm-meins ).
           ENDIF.

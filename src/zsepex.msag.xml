@@ -290,6 +290,18 @@
      <MSGNR>046</MSGNR>
      <TEXT>OT &amp;1 (&amp;2) criada para remessa &amp;3 (&amp;4 UD/itens)</TEXT>
     </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>047</MSGNR>
+     <TEXT>Material &amp;1 lote &amp;2: nenhum quant livre nos tipos &amp;3 nem no avulso &amp;4 (LS24)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>048</MSGNR>
+     <TEXT>Material &amp;1 lote &amp;2: &amp;3 quant(s) do lote indisponíveis (OT aberta / posição bloqueada)</TEXT>
+    </T100>
    </T100>
   </asx:values>
  </asx:abap>

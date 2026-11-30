@@ -90,7 +90,7 @@ Total WM = total MM em todas as linhas. LX23 fecha em zero.
 
 | Programa | Transação | Função |
 |---|---|---|
-| `ZSEPEX_R_REGULARIZAR` | `ZSEPEX02` | ALV dos itens pendentes (por carga, processo, remessa, material, lote): criar OT de regularização, recriar para saldo após diferença, trocar UD, fase 2 ajuste de lote. Colunas portão, zona e fila RF da OT; botão **Portão/Zona**: redefine portão/zona nas remessas selecionadas (remessa sem saída via `WS_DELIVERY_UPDATE`, `ZSEPEX_T_CAB`, OTs de regularização abertas + fila RF). |
+| `ZSEPEX_R_REGULARIZAR` | `ZSEPEX02` | ALV dos itens pendentes (por carga, processo, remessa, material, lote): criar OT de regularização, recriar para saldo após diferença, trocar UD, fase 2 ajuste de lote. Colunas portão, zona e fila RF da OT; botões **Criar OTs** e **Sincronizar** sobre as linhas marcadas; botão **Portão/Zona**: redefine portão/zona nas remessas selecionadas (remessa sem saída via `WS_DELIVERY_UPDATE`, `ZSEPEX_T_CAB`, OTs de regularização abertas + fila RF). |
 | `ZSEPEX_R_PENDENCIAS` | `ZSEPEX03` | Pendências com idade e destaque acima de `DIAS_ALERTA`, totais por carga e por data de PGI, versão de fechamento com `LQUA` negativa em `9EX`, envio por e-mail (job diário). |
 | `ZSEPEX_R_SINCRONIZAR` | `ZSEPEX04` | Job (30 min): lê `LTAP` das OTs de regularização (`PQUIT`, `NISTM`, `NDIFA`), atualiza `QTD_REGUL`, status 4 e 5; lê `VBUK-WBSTK` da remessa de transferência para `DT_PGI` e status 3; detecta estorno de PGI → status 9. |
 | (SM30) | — | Manutenção de `ZSEPEX_T_PAR` e `ZSEPEX_T_PAR_LT` gerada pela SE54. |

@@ -41,6 +41,10 @@ CLASS zcl_sepex_ud DEFINITION
         !ev_falta  TYPE zsepex_qtd
         !ev_falta_avulso TYPE zsepex_qtd
         !ev_lhmg1  TYPE zsepex_qtd
+        "! X = nenhum quant do lote nos tipos de origem nem no avulso
+        !ev_sem_quant TYPE xfeld
+        "! quants do lote descartados por OT aberta ou posição bloqueada
+        !ev_qtd_indisp TYPE i
       RAISING
         zcx_sepex.
 
@@ -190,7 +194,7 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
           lv_meins_wm TYPE meins.
     FIELD-SYMBOLS <ls_lqua> TYPE ty_lqua.
 
-    CLEAR: et_ud, ev_falta, ev_falta_avulso, ev_lhmg1.
+    CLEAR: et_ud, ev_falta, ev_falta_avulso, ev_lhmg1, ev_sem_quant, ev_qtd_indisp.
     lv_resto = iv_menge.
     IF lv_resto <= 0.
       RETURN.
@@ -237,9 +241,11 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
     ENDIF.
 
     IF lt_lqua IS INITIAL.
-      ev_falta = lv_resto.
+      ev_falta     = lv_resto.
+      ev_sem_quant = 'X'.
       RETURN.
     ENDIF.
+    ev_qtd_indisp = lines( lt_lqua ).
 
     " UDs já usadas em outra OT desta execução (ainda não gravadas)
     IF it_excluir_lenum IS NOT INITIAL.
@@ -253,6 +259,7 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
     ENDIF.
 
     filtrar_disponiveis( CHANGING ct_lqua = lt_lqua ).
+    ev_qtd_indisp = ev_qtd_indisp - lines( lt_lqua ).
     IF lt_lqua IS INITIAL.
       ev_falta = lv_resto.
       RETURN.

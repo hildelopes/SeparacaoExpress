@@ -11,6 +11,7 @@
 *&  - Filtros sem o número da carga: remessa, grupo, origem/nº do processo,
 *&    data da separação virtual, portão, material, lote, OT e UD de
 *&    regularização, e "só itens em aberto"
+*&  - Botões no ALV: Criar OTs e Sincronizar para as remessas marcadas
 *&  - Botão Portão/Zona (ALV): define portão e zona de expedição para as
 *&    remessas selecionadas: cabeçalho Express, remessa (só sem saída) e
 *&    OTs de regularização abertas (LTAK-LGTOR/LGBZO + fila RF do portão:
@@ -63,6 +64,10 @@ CLASS lcl_handler IMPLEMENTATION.
     CASE e_salv_function.
       WHEN 'PORTAO'.
         PERFORM f_portao_zona.
+      WHEN 'CRIAR_OT'.
+        PERFORM f_acao_selecao USING 'C'.
+      WHEN 'SINCRONIZAR'.
+        PERFORM f_acao_selecao USING 'S'.
     ENDCASE.
   ENDMETHOD.
 ENDCLASS.
@@ -128,6 +133,171 @@ FORM f_executar.
 
   PERFORM f_montar_saida.
   PERFORM f_exibir_alv.
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  F_CRIAR_OTS_CABS
+*&---------------------------------------------------------------------*
+*  Cria as OTs de regularização das remessas informadas (tela de seleção
+*  ou botão do ALV); mensagens viram linhas no fim da lista
+*----------------------------------------------------------------------*
+FORM f_criar_ots_cabs USING    pt_cab   TYPE zsepex_t_cab_tt
+                               pv_teste TYPE xfeld
+                      CHANGING ct_msg   LIKE gt_saida
+                               cv_ok    TYPE i
+                               cv_erro  TYPE i.
+  DATA: ls_cab    TYPE zsepex_t_cab,
+        lt_return TYPE STANDARD TABLE OF bapiret2,
+        ls_return TYPE bapiret2,
+        lt_ud     TYPE STANDARD TABLE OF zsepex_s_ud,
+        ls_ud     TYPE zsepex_s_ud,
+        lv_tanum  TYPE tanum,
+        ls_saida  TYPE ty_saida.
+
+  LOOP AT pt_cab INTO ls_cab.
+    CLEAR: lt_return, lt_ud, lv_tanum.
+    CALL FUNCTION 'ZSEPEX_CRIA_OT_REGUL'
+      EXPORTING
+        i_lgnum  = p_lgnum
+        i_vbeln  = ls_cab-vbeln
+        i_teste  = pv_teste
+      IMPORTING
+        e_tanum  = lv_tanum
+      TABLES
+        t_return = lt_return
+        t_ud     = lt_ud
+      EXCEPTIONS
+        e_erro   = 1
+        OTHERS   = 2.
+    IF sy-subrc <> 0.
+      cv_erro = cv_erro + 1.
+    ELSEIF lv_tanum IS NOT INITIAL OR pv_teste = 'X'.
+      cv_ok = cv_ok + 1.
+    ENDIF.
+    " Em modo teste, mostra as UDs que seriam usadas
+    IF pv_teste = 'X'.
+      LOOP AT lt_ud INTO ls_ud.
+        CLEAR ls_saida.
+        ls_saida-origem = ls_cab-origem.
+        ls_saida-tknum  = ls_cab-tknum.
+        ls_saida-vbeln  = ls_cab-vbeln.
+        ls_saida-matnr  = ls_ud-matnr.
+        ls_saida-charg  = ls_ud-charg.
+        ls_saida-menge  = ls_ud-menge.
+        ls_saida-meins  = ls_ud-meins.
+        ls_saida-lenum  = ls_ud-lenum.
+        ls_saida-msg    = |UD { ls_ud-lenum } { ls_ud-lgtyp }/{ ls_ud-lgpla } (teste)|.
+        APPEND ls_saida TO ct_msg.
+      ENDLOOP.
+    ENDIF.
+    LOOP AT lt_return INTO ls_return WHERE type CA 'EAXWS'.
+      CLEAR ls_saida.
+      ls_saida-origem = ls_cab-origem.
+      ls_saida-tknum  = ls_cab-tknum.
+      ls_saida-vbeln  = ls_cab-vbeln.
+      ls_saida-msg    = ls_return-message.
+      APPEND ls_saida TO ct_msg.
+    ENDLOOP.
+  ENDLOOP.
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  F_ACAO_SELECAO  (botões Criar OTs / Sincronizar do ALV)
+*&---------------------------------------------------------------------*
+*  Age só nas remessas das linhas marcadas, grava de verdade (sem modo
+*  teste) após confirmação, e remonta a lista
+*----------------------------------------------------------------------*
+FORM f_acao_selecao USING pv_acao TYPE c.
+  DATA: lo_sel    TYPE REF TO cl_salv_selections,
+        lt_rows   TYPE salv_t_row,
+        lv_row    TYPE i,
+        ls_saida  TYPE ty_saida,
+        lt_cab    TYPE zsepex_t_cab_tt,
+        ls_cab    TYPE zsepex_t_cab,
+        lt_msg    LIKE gt_saida,
+        lo_log    TYPE REF TO zcl_sepex_log,
+        lv_ext    TYPE balnrext,
+        lx_erro   TYPE REF TO zcx_sepex,
+        lv_texto  TYPE bapi_msg,
+        lv_resp   TYPE c,
+        lv_quest  TYPE string,
+        lv_ok     TYPE i,
+        lv_erro   TYPE i.
+
+  TRY.
+      zcl_sepex_auth=>verificar( iv_actvt = zif_sepex_const=>gc_actvt-regularizar
+                                 iv_lgnum = p_lgnum ).
+    CATCH zcx_sepex INTO lx_erro.
+      lv_texto = lx_erro->get_texto( ).
+      MESSAGE lv_texto TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+  ENDTRY.
+
+  " Remessas distintas das linhas marcadas
+  lo_sel  = go_alv->get_selections( ).
+  lt_rows = lo_sel->get_selected_rows( ).
+  LOOP AT lt_rows INTO lv_row.
+    READ TABLE gt_saida INTO ls_saida INDEX lv_row.
+    CHECK sy-subrc = 0 AND ls_saida-vbeln IS NOT INITIAL.
+    READ TABLE lt_cab TRANSPORTING NO FIELDS WITH KEY vbeln = ls_saida-vbeln.
+    CHECK sy-subrc <> 0.
+    ls_cab = zcl_sepex_controle=>ler_cab( iv_lgnum = p_lgnum iv_vbeln = ls_saida-vbeln ).
+    IF ls_cab IS NOT INITIAL.
+      APPEND ls_cab TO lt_cab.
+    ENDIF.
+  ENDLOOP.
+  IF lt_cab IS INITIAL.
+    MESSAGE s021 DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  IF pv_acao = 'C'.
+    lv_quest = |Criar as OTs de regularização de { lines( lt_cab ) } remessa(s)?|.
+  ELSE.
+    lv_quest = |Sincronizar { lines( lt_cab ) } remessa(s) com WM/remessa?|.
+  ENDIF.
+  CALL FUNCTION 'POPUP_TO_CONFIRM'
+    EXPORTING
+      titlebar              = 'Separação Express'
+      text_question         = lv_quest
+      display_cancel_button = abap_false
+    IMPORTING
+      answer                = lv_resp
+    EXCEPTIONS
+      OTHERS                = 1.
+  IF sy-subrc <> 0 OR lv_resp <> '1'.
+    RETURN.
+  ENDIF.
+
+  IF pv_acao = 'C'.
+    PERFORM f_criar_ots_cabs USING lt_cab space CHANGING lt_msg lv_ok lv_erro.
+    MESSAGE s022 WITH lv_ok lv_erro.
+  ELSE.
+    lv_ext = 'ZSEPEX02'.
+    CREATE OBJECT lo_log EXPORTING iv_extnumber = lv_ext.
+    LOOP AT lt_cab INTO ls_cab.
+      TRY.
+          zcl_sepex_sinc=>sincronizar_remessa( iv_lgnum = ls_cab-lgnum
+                                               iv_vbeln = ls_cab-vbeln
+                                               io_log   = lo_log ).
+        CATCH zcx_sepex INTO lx_erro.
+          lo_log->add_excecao( lx_erro ).
+          CLEAR ls_saida.
+          ls_saida-origem = ls_cab-origem.
+          ls_saida-tknum  = ls_cab-tknum.
+          ls_saida-vbeln  = ls_cab-vbeln.
+          ls_saida-msg    = lx_erro->get_texto( ).
+          APPEND ls_saida TO lt_msg.
+      ENDTRY.
+    ENDLOOP.
+    lo_log->salvar( ).
+    lv_ok = lines( lt_cab ).
+    MESSAGE s030 WITH lv_ok 0.
+  ENDIF.
+
+  gt_saida = lt_msg.
+  PERFORM f_montar_saida.
+  go_alv->refresh( refresh_mode = if_salv_c_refresh=>full ).
 ENDFORM.
 
 *&---------------------------------------------------------------------*
@@ -220,68 +390,16 @@ ENDFORM.
 
 *&---------------------------------------------------------------------*
 FORM f_criar_ots.
-  DATA: lt_cab    TYPE zsepex_t_cab_tt,
-        ls_cab    TYPE zsepex_t_cab,
-        lt_return TYPE STANDARD TABLE OF bapiret2,
-        ls_return TYPE bapiret2,
-        lt_ud     TYPE STANDARD TABLE OF zsepex_s_ud,
-        ls_ud     TYPE zsepex_s_ud,
-        lv_tanum  TYPE tanum,
-        lv_ok     TYPE i,
-        lv_erro   TYPE i,
-        ls_saida  TYPE ty_saida.
+  DATA: lt_cab  TYPE zsepex_t_cab_tt,
+        lv_ok   TYPE i,
+        lv_erro TYPE i.
 
   PERFORM f_ler_cabs CHANGING lt_cab.
   IF lt_cab IS INITIAL.
     MESSAGE s021.
     RETURN.
   ENDIF.
-
-  LOOP AT lt_cab INTO ls_cab.
-    CLEAR: lt_return, lt_ud, lv_tanum.
-    CALL FUNCTION 'ZSEPEX_CRIA_OT_REGUL'
-      EXPORTING
-        i_lgnum  = p_lgnum
-        i_vbeln  = ls_cab-vbeln
-        i_teste  = p_teste
-      IMPORTING
-        e_tanum  = lv_tanum
-      TABLES
-        t_return = lt_return
-        t_ud     = lt_ud
-      EXCEPTIONS
-        e_erro   = 1
-        OTHERS   = 2.
-    IF sy-subrc <> 0.
-      lv_erro = lv_erro + 1.
-    ELSEIF lv_tanum IS NOT INITIAL OR p_teste = 'X'.
-      lv_ok = lv_ok + 1.
-    ENDIF.
-    " Em modo teste, mostra as UDs que seriam usadas
-    IF p_teste = 'X'.
-      LOOP AT lt_ud INTO ls_ud.
-        CLEAR ls_saida.
-        ls_saida-origem = ls_cab-origem.
-        ls_saida-tknum  = ls_cab-tknum.
-        ls_saida-vbeln  = ls_cab-vbeln.
-        ls_saida-matnr  = ls_ud-matnr.
-        ls_saida-charg  = ls_ud-charg.
-        ls_saida-menge  = ls_ud-menge.
-        ls_saida-meins  = ls_ud-meins.
-        ls_saida-lenum  = ls_ud-lenum.
-        ls_saida-msg    = |UD { ls_ud-lenum } { ls_ud-lgtyp }/{ ls_ud-lgpla } (teste)|.
-        APPEND ls_saida TO gt_saida.
-      ENDLOOP.
-    ENDIF.
-    LOOP AT lt_return INTO ls_return WHERE type CA 'EAXW'.
-      CLEAR ls_saida.
-      ls_saida-origem = ls_cab-origem.
-      ls_saida-tknum  = ls_cab-tknum.
-      ls_saida-vbeln  = ls_cab-vbeln.
-      ls_saida-msg    = ls_return-message.
-      APPEND ls_saida TO gt_saida.
-    ENDLOOP.
-  ENDLOOP.
+  PERFORM f_criar_ots_cabs USING lt_cab p_teste CHANGING gt_saida lv_ok lv_erro.
   MESSAGE s022 WITH lv_ok lv_erro.
 ENDFORM.
 
@@ -419,6 +537,16 @@ FORM f_exibir_alv.
                               CHANGING  t_table      = gt_saida ).
       lo_funcs = go_alv->get_functions( ).
       lo_funcs->set_all( abap_true ).
+      lo_funcs->add_function( name     = 'CRIAR_OT'
+                              icon     = '@15@'
+                              text     = 'Criar OTs'
+                              tooltip  = 'Criar OTs de regularização das remessas selecionadas'
+                              position = if_salv_c_function_position=>right_of_salv_functions ).
+      lo_funcs->add_function( name     = 'SINCRONIZAR'
+                              icon     = '@42@'
+                              text     = 'Sincronizar'
+                              tooltip  = 'Sincronizar as remessas selecionadas com WM/remessa'
+                              position = if_salv_c_function_position=>right_of_salv_functions ).
       lo_funcs->add_function( name     = 'PORTAO'
                               icon     = '@3P@'
                               text     = 'Portão/Zona'
