@@ -306,7 +306,7 @@
      <SPRSL>P</SPRSL>
      <ARBGB>ZSEPEX</ARBGB>
      <MSGNR>049</MSGNR>
-     <TEXT>Material &amp;1 lote &amp;2: &amp;3 quant(s) em posição bloqueada p/ saída (ex.: &amp;4) - LS03N</TEXT>
+     <TEXT>Material &amp;1 lote &amp;2: &amp;3 quant(s) em posição c/ bloqueio de saída (ex.: &amp;4) - LS03N</TEXT>
     </T100>
    </T100>
   </asx:values>

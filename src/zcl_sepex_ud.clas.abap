@@ -197,9 +197,12 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
       READ TABLE lt_lagp INTO ls_lagp
         WITH KEY lgnum = <ls_lqua>-lgnum lgtyp = <ls_lqua>-lgtyp
                  lgpla = <ls_lqua>-lgpla BINARY SEARCH.
+      " Só os indicadores de bloqueio de saída (SKZUA fixo, SKZSA corrente)
+      " travam a posição, como o próprio WM faz ao criar a OT. O motivo de
+      " bloqueio (SPGRU) sozinho é informativo: posições DIA em uso têm
+      " SPGRU = A sem indicador e não podem ser descartadas por isso.
       IF sy-subrc = 0 AND ( ls_lagp-skzua IS NOT INITIAL
-                         OR ls_lagp-skzsa IS NOT INITIAL
-                         OR ls_lagp-spgru IS NOT INITIAL ).
+                         OR ls_lagp-skzsa IS NOT INITIAL ).
         ev_qtd_bloq = ev_qtd_bloq + 1.
         IF ev_exemplo_bloq IS INITIAL.
           ev_exemplo_bloq = |{ <ls_lqua>-lgtyp }/{ <ls_lqua>-lgpla } ({ ls_lagp-skzua }{ ls_lagp-skzsa } { ls_lagp-spgru })|.
