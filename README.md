@@ -114,7 +114,8 @@ Ver `alteracoes/README.md`. Aplicar depois do pull e da ativação do pacote.
 - Regra do armazém na OT de regularização (mesma da separação normal e da paletização do
   monitor): **paletes inteiros** saem das posições com UD (`ZSEPEX_T_PAR_LT`, só UD com
   saldo igual ou maior que a paletização da MLGN, primeira das três linhas LHMG1/2/3
-  preenchida, convertida da unidade LHME para a unidade do item pela MD_CONVERT_MATERIAL_UNIT
+  preenchida; a MLGN grava LHMG na unidade base do material e a MM03 só exibe em LHME, então
+  o valor é convertido da unidade base para a unidade do item pela MD_CONVERT_MATERIAL_UNIT
   ou, se ela falhar, pelos fatores da MARM; sem conversão possível o material é tratado como
   sem paletização e a ZSEPEX02 avisa com a mensagem 052, 051 quando a MLGN está vazia); a
   **fração de palete** sai do

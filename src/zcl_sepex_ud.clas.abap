@@ -69,9 +69,10 @@ CLASS zcl_sepex_ud DEFINITION
         VALUE(rv_qtd)  TYPE zsepex_qtd.
 
     "! Paletização do material no depósito (MLGN): primeira das três
-    "! linhas com quantidade (LHMG1/2/3), unidade LHME vazia = unidade
-    "! base. ev_lhmg sai convertida para iv_meins (0 = sem paletização ou
-    "! sem conversão); ev_palet_txt é o valor da MLGN ("100 FD").
+    "! linhas com quantidade (LHMG1/2/3). A MLGN grava a quantidade na
+    "! UNIDADE BASE do material (a MM03 só exibe convertida para LHME).
+    "! ev_lhmg sai convertida para iv_meins (0 = sem paletização ou sem
+    "! conversão); ev_palet_txt é o valor como a MM03 mostra ("170 FD").
     CLASS-METHODS ler_paletizacao
       IMPORTING
         !iv_lgnum     TYPE lgnum
@@ -187,6 +188,8 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
           END OF ls_mlgn,
           lv_lhmg  TYPE zsepex_qtd,
           lv_lhme  TYPE meins,
+          lv_base  TYPE meins,
+          lv_qtd_x TYPE zsepex_qtd,
           lv_ok    TYPE xfeld,
           lv_qtd_c TYPE c LENGTH 20.
 
@@ -207,15 +210,18 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
     ELSE.
       RETURN.
     ENDIF.
-    " Unidade da paletização vazia = unidade base do material
+    " LHMG está na unidade base; LHME é só a unidade de exibição
+    SELECT SINGLE meins FROM mara INTO lv_base WHERE matnr = iv_matnr.
     IF lv_lhme IS INITIAL.
-      SELECT SINGLE meins FROM mara INTO lv_lhme WHERE matnr = iv_matnr.
+      lv_lhme = lv_base.
     ENDIF.
-    WRITE lv_lhmg TO lv_qtd_c UNIT lv_lhme LEFT-JUSTIFIED.
+    lv_qtd_x = converter( iv_matnr = iv_matnr iv_de = lv_base
+                          iv_para  = lv_lhme  iv_menge = lv_lhmg ).
+    WRITE lv_qtd_x TO lv_qtd_c UNIT lv_lhme LEFT-JUSTIFIED.
     CONDENSE lv_qtd_c.
     ev_palet_txt = |{ lv_qtd_c } { lv_lhme }|.
 
-    ev_lhmg = converter( EXPORTING iv_matnr = iv_matnr iv_de = lv_lhme
+    ev_lhmg = converter( EXPORTING iv_matnr = iv_matnr iv_de = lv_base
                                    iv_para  = iv_meins iv_menge = lv_lhmg
                          IMPORTING ev_ok = lv_ok ).
     IF lv_ok = space OR ev_lhmg <= 0.
