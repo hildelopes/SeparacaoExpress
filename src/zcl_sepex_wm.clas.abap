@@ -478,7 +478,12 @@ CLASS zcl_sepex_wm IMPLEMENTATION.
           lv_queue       TYPE lrf_queue,
           lv_nome        TYPE string,
           lv_msg         TYPE bapi_msg,
-          lv_erro_fila   TYPE xfeld.
+          lv_erro_fila   TYPE xfeld,
+          lv_varkey      TYPE vim_enqkey.
+
+    " Chave do bloqueio genérico de tabela (E_TABLE) sobre a LTAK:
+    " mandante + depósito + nº OT, como a SM30 bloqueia uma linha
+    CONCATENATE sy-mandt iv_lgnum iv_tanum INTO lv_varkey.
 
     IF iv_lgtor IS INITIAL.
       RETURN.
@@ -495,12 +500,15 @@ CLASS zcl_sepex_wm IMPLEMENTATION.
 
     " 1) Portão/zona no cabeçalho da OT. Não há função standard para OT
     "    manual (L_TO_CREATE_MULTIPLE não recebe portão); LTAK-LGTOR/LGBZO
-    "    são informativos, gravados sob o bloqueio da OT.
+    "    são informativos, gravados sob bloqueio genérico de tabela
+    "    (E_TABLE): o objeto de bloqueio próprio da LTAK não existe nesta
+    "    release (CALL_FUNCTION_NOT_FOUND em ENQUEUE_ELTAKE).
     IF lv_lgtor_atual <> iv_lgtor OR lv_lgbzo_atual <> iv_lgbzo.
-      CALL FUNCTION 'ENQUEUE_ELTAKE'
+      CALL FUNCTION 'ENQUEUE_E_TABLE'
         EXPORTING
-          lgnum          = iv_lgnum
-          tanum          = iv_tanum
+          mode_rstable   = 'E'
+          tabname        = 'LTAK'
+          varkey         = lv_varkey
         EXCEPTIONS
           foreign_lock   = 1
           system_failure = 2
@@ -513,19 +521,21 @@ CLASS zcl_sepex_wm IMPLEMENTATION.
         WHERE lgnum = iv_lgnum
           AND tanum = iv_tanum.
       IF sy-subrc <> 0.
-        CALL FUNCTION 'DEQUEUE_ELTAKE'
+        CALL FUNCTION 'DEQUEUE_E_TABLE'
           EXPORTING
-            lgnum = iv_lgnum
-            tanum = iv_tanum.
+            mode_rstable = 'E'
+            tabname      = 'LTAK'
+            varkey       = lv_varkey.
         IF iv_commit = 'X'.
           ROLLBACK WORK.
         ENDIF.
         zcx_sepex=>raise_msg( iv_msgno = '045' iv_msgv1 = iv_tanum ).
       ENDIF.
-      CALL FUNCTION 'DEQUEUE_ELTAKE'
+      CALL FUNCTION 'DEQUEUE_E_TABLE'
         EXPORTING
-          lgnum = iv_lgnum
-          tanum = iv_tanum.
+          mode_rstable = 'E'
+          tabname      = 'LTAK'
+          varkey       = lv_varkey.
     ENDIF.
 
     " 2) Fila RF do portão (convenção do monitor: PREF_D_portão)

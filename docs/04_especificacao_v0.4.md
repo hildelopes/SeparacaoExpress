@@ -81,7 +81,7 @@ Total WM = total MM em todas as linhas. LX23 fecha em zero.
 | `ZSEPEX_SALDO_PENDENTE` (FM) | Retorna, por material (e lote), a quantidade Express ainda sem OT de regularização. Usada pelo monitor na validação de saldo. |
 | `ZCL_SEPEX_CONTROLE` | Persistência, transições de status, portão/zona do cabeçalho (`gravar_portao_zona`), bloqueio `EZSEPEX_CAB` |
 | `ZCL_SEPEX_UD` | Seleção de UDs/quants por lote: paletes inteiros das posições (`LHMG1`), fração de palete do avulso (`LGTYP_AVS`), fallback parcial (`UD_PARCIAL`); informa a fração não coberta para o reabastecimento |
-| `ZCL_SEPEX_WM` | Wrappers de `L_TO_CREATE_DN`, `L_TO_CONFIRM`, `L_TO_CREATE_MULTIPLE`, leitura `LTAP/LQUA`; portão/zona: `ler_portao_remessa` (LIKP), `atualizar_portao_remessa` (`WS_DELIVERY_UPDATE`), `aplicar_portao_ot` (`LTAK-LGTOR/LGBZO` sob `ENQUEUE_ELTAKE` + fila RF `L_RFMON_TO_REASSIGN`) |
+| `ZCL_SEPEX_WM` | Wrappers de `L_TO_CREATE_DN`, `L_TO_CONFIRM`, `L_TO_CREATE_MULTIPLE`, leitura `LTAP/LQUA`; portão/zona: `ler_portao_remessa` (LIKP), `atualizar_portao_remessa` (`WS_DELIVERY_UPDATE`), `aplicar_portao_ot` (`LTAK-LGTOR/LGBZO` sob bloqueio genérico `E_TABLE` da LTAK + fila RF `L_RFMON_TO_REASSIGN`) |
 | `ZCL_SEPEX_SINC` | Sincronização de itens, OTs e remessa; fechamento do processo |
 | `ZCL_SEPEX_LOG` | Application log objeto `ZSEPEX` |
 | `ZCL_SEPEX_AUTH` | Objeto `ZSEPEX_EXP` (`LGNUM`, `ACTVT`: 01 liberar, 02 regularizar, 03 exibir, 85 ajustar) |
