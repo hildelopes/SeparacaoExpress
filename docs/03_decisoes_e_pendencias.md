@@ -6,7 +6,7 @@ Registro vivo. Cada resposta do negócio ou do consultor entra aqui com a data.
 
 | # | Tema | Decisão |
 |---|---|---|
-| D1 | RF para confirmar OT de regularização | **LM45** (confirmação por número de OT). A OT de regularização não precisa de remessa vinculada. |
+| D1 | RF para confirmar OT de regularização | **LM05** (por número de OT) ou **LM07** (dirigida pela fila). A OT de regularização é manual, sem remessa; a LM45 (separar e embalar) não a encontra porque só processa OT vinculada a remessa. Revisado em 30.11.2026 no QAS. O tipo de movimento da regularização precisa de tipo de transporte **A** na OMLR, senão o RF de separação não lista a OT. |
 | D2 | Carga fechada | O Express substitui a carga fechada. Hoje a movimentação física depois da carga fechada é manual, sem OT. O Express resolve isso com OT de regularização confirmada no RF. |
 | D3 | Tipos de depósito de origem | `DIA`, `DTA`, `XDC`, `DII` são todos gerenciados por UD (`LENUM`). A OT de regularização sai por UD inteira ou parcial, pela estratégia de saída. |
 | D4 | Posição virtual | **Recomendação: tipo de depósito novo `9EX`** (cópia do 999: estoque negativo permitido, sem UD, sem estratégias, estoque misto permitido), com uma posição fixa `EXPRESS`. Motivo: o 999 é a interface de diferenças; quants negativos do Express no 999 apareceriam na LI21 e poderiam ser lançados como diferença de inventário no MM por engano. Custo: uma entrada de customizing (consultor WM) e uma posição em LS01N. Alternativa sem customizing: posição `EXPRESS` no 999, com restrição de uso da LI21 por procedimento. |
@@ -75,7 +75,7 @@ que a NF de transferência fique com o lote X enquanto o lote físico enviado fo
 aceitar, a regra passa a ser: o operador não pode trocar o lote, e a Z02 só permite trocar
 a UD dentro do mesmo lote.
 
-Observação: como a OT de regularização nomeia a UD e a LM45 exige a leitura dessa UD, a
+Observação: como a OT de regularização nomeia a UD e a LM05 exige a leitura dessa UD, a
 troca de lote só acontece por decisão do encarregado na Z02, nunca por engano no RF.
 
 ## Roteiro do especialista do processo (15/10/2026) x implementação

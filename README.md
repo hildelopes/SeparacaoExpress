@@ -85,7 +85,7 @@ Fase 1b (ainda não no repositório): RF Express `ZSEPEXRF` e adaptação do `ZW
 | C1 | Tipo de depósito `9EX` no DFC: cópia do 999, estoque negativo permitido, sem UD, estoque misto, fora das estratégias; posição `EXPRESS` (LS01N) |
 | C2 | Tipo de movimento WM para a regularização (cópia do 999), destino `9EX`, confirmação exigida |
 | C3 | Prova: `L_TO_CREATE_DN` com `IT_DELIT` origem `9EX/EXPRESS` em posição vazia cria quant negativo. Fallback: posição `EXPRESS` no 999 |
-| C4 | Prova: `L_TO_CREATE_MULTIPLE` com `T_LTAP_CREAT-VLENR` (UD de origem) e destino `9EX/EXPRESS`, confirmável na LM45 / RF |
+| C4 | Prova: `L_TO_CREATE_MULTIPLE` com `T_LTAP_CREAT-VLENR` (UD de origem) e destino `9EX/EXPRESS`, confirmável na LM05 (por OT) ou LM07 (dirigida pela fila); a LM45 não serve, exige remessa |
 
 ### Portão e zona na OT de regularização
 

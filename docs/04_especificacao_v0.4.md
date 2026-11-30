@@ -42,7 +42,7 @@ interface MM-WM. O único customizing é o tipo de depósito virtual e um tipo d
 | Após OT virtual confirmada | Q | Q | −Q | +Q | 0 |
 | Após OT de regularização criada | Q | Q (reservado) | −Q | +Q | 0 |
 | Após PGI 862 e 861 (fluxo atual) | 0 | Q (reservado) | −Q | 0 | Q |
-| Após LM45 | 0 | 0 | 0 | 0 | Q |
+| Após LM05 | 0 | 0 | 0 | 0 | Q |
 
 Total WM = total MM em todas as linhas. LX23 fecha em zero.
 
@@ -53,8 +53,8 @@ Total WM = total MM em todas as linhas. LX23 fecha em zero.
 | C1 | Tipo de depósito `9EX` no depósito DFC | Cópia do 999: estoque negativo permitido, sem gestão de UD, estoque misto permitido, sem estratégia de entrada/saída, fora das sequências de busca. Posição fixa `EXPRESS` (LS01N). |
 | C2 | Tipo de movimento WM `9EX` (ou `9EX` + `9EY`) | Cópia do 999: origem por estratégia dos tipos `DIA/DTA/XDC/DII`, destino fixo `9EX/EXPRESS`, confirmação exigida, sem lançamento MM. Usado pelas OTs de regularização. |
 | C3 | Prova: `L_TO_CREATE_DN` com `IT_DELIT` origem `9EX/EXPRESS` em posição vazia | Deve criar quant negativo. Se recusar, fallback: posição `EXPRESS` em `999` (comportamento já comprovado pela carga fechada em `999/SEPARACAO`), com restrição de LI21 por procedimento. |
-| C4 | Prova: `L_TO_CREATE_MULTIPLE` com UD de origem (`VLENR`) por item e destino `9EX/EXPRESS` | Confirmável na LM45. |
-| C5 | LM45 com tipo de movimento `9EX` | Fila RF, impressão, diferença para 999 em caso de UD não encontrada. |
+| C4 | Prova: `L_TO_CREATE_MULTIPLE` com UD de origem (`VLENR`) por item e destino `9EX/EXPRESS` | Confirmável na LM05/LM07 (a LM45 exige remessa). |
+| C5 | LM05 com o tipo de movimento de regularização (tipo de transporte A) | Fila RF, impressão, diferença para 999 em caso de UD não encontrada. |
 
 ## 4. Objetos novos (pacote `ZSEPEX`)
 
@@ -94,7 +94,7 @@ Total WM = total MM em todas as linhas. LX23 fecha em zero.
 | `ZSEPEX_R_PENDENCIAS` | `ZSEPEX03` | Pendências com idade e destaque acima de `DIAS_ALERTA`, totais por carga e por data de PGI, versão de fechamento com `LQUA` negativa em `9EX`, envio por e-mail (job diário). |
 | `ZSEPEX_R_SINCRONIZAR` | `ZSEPEX04` | Job (30 min): lê `LTAP` das OTs de regularização (`PQUIT`, `NISTM`, `NDIFA`), atualiza `QTD_REGUL`, status 4 e 5; lê `VBUK-WBSTK` da remessa de transferência para `DT_PGI` e status 3; detecta estorno de PGI → status 9. |
 | (SM30) | — | Manutenção de `ZSEPEX_T_PAR` e `ZSEPEX_T_PAR_LT` gerada pela SE54. |
-| `ZSEPEX_RF` (pool de módulos, padrão `ZWMRF0002`) | `ZSEPEXRF` | RF de regularização: lista as OTs de regularização da carga ou da OT lida; operador lê a **UD** (validada contra `LTAP-VLENR` do item); quantidade parcial pede a **etiqueta de HU pré-impressa**; confirma o item (`L_TO_CONFIRM`) e grava `ZSEPEX_T_VOL`. Substitui a LM45 no Express, para que a conferência de expedição tenha os volumes. |
+| `ZSEPEX_RF` (pool de módulos, padrão `ZWMRF0002`) | `ZSEPEXRF` | RF de regularização: lista as OTs de regularização da carga ou da OT lida; operador lê a **UD** (validada contra `LTAP-VLENR` do item); quantidade parcial pede a **etiqueta de HU pré-impressa**; confirma o item (`L_TO_CONFIRM`) e grava `ZSEPEX_T_VOL`. Substitui a LM05 no Express, para que a conferência de expedição tenha os volumes. |
 
 ### 4.4 Demais
 
@@ -160,7 +160,7 @@ no cockpit. `DETERMINAR_LOTES_REMESSA` passa a descontar `ZSEPEX_SALDO_PENDENTE`
 | Lote | O lote da remessa de transferência é o determinado pela `ZSD_ICENTRO_ESTOQ`. A OT de regularização nomeia UDs desse lote. Fase 1: troca de UD só dentro do mesmo lote. Fase 2: troca de lote com 309 nos dois centros, habilitada por `AJUSTE_LOTE` após o fiscal aprovar. |
 | Prazo | Até 7 dias (`DIAS_ALERTA`). Acima disso só sinaliza; a separação continua. |
 | Avulso | Fração de palete sai do avulso (posição fixa `AVS`), nunca de UD de posição (salvo `UD_PARCIAL`). Avulso sem saldo: NT/OT 919 de reabastecimento criada automaticamente (`REAB_AUTO`, função `ZFWM_REABASTECIMENTO` do monitor), item pendente até a confirmação; o job ZSEPEX04 (ou a ZSEPEX02) cria a OT de regularização na sequência. |
-| UD não encontrada | Operador confirma com diferença na LM45 (vai para 999). Sincronização marca saldo pendente; Z02 recria OT para o restante em outra UD. Diferença física tratada pelo inventário WM padrão. |
+| UD não encontrada | Operador confirma com diferença na LM05 (vai para 999). Sincronização marca saldo pendente; Z02 recria OT para o restante em outra UD. Diferença física tratada pelo inventário WM padrão. |
 | Carga cancelada após PGI | Fora do Express (VL09, NF, entrada). Sincronização marca status 9 e as OTs de regularização abertas devem ser estornadas por `LT15`; o quant negativo em `9EX` fica para análise. |
 | Conferência de expedição | Obrigatória, no carregamento, pelo `ZWMRF0002` adaptado contra os volumes de `ZSEPEX_T_VOL`. A `ZWMT011` só libera o faturamento no dia 31. |
 | Portão/zona da regularização | A OT de regularização recebe no cabeçalho (`LTAK-LGTOR/LGBZO`) o portão/zona do cabeçalho Express, cujo padrão é o da remessa de transferência (tela 0101 do monitor), e vai para a fila RF fixa do tipo: OT de paletes inteiros `FILA_PAL` (SEPARA), OT de avulso `FILA_AVS` (AVULSO); fila em branco deixa a OT na fila do WM. Quantidade de palete fechado nunca sai do avulso. O destino da OT continua `9EX/EXPRESS` (necessário para zerar o saldo); a LM05 mostra essa posição, e o portão aparece na LT21/LT23, na fila RF e no ZSEPEX02. Redefinição pelo ZSEPEX02 (botão Portão/Zona): remessa só sem saída (msg 039), cabeçalho e OTs abertas; falha só na fila mantém portão/zona gravados (msg 041). Exibir portão/zona no coletor é do RF Express (fase 1b). |
