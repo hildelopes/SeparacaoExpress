@@ -38,7 +38,7 @@ docs/                  especificação, análises, decisões, apresentação e r
 | `ZSEPEX_D_*`, `ZSEPEX_*` | Domínios / elementos | Status (0,1,2,3,4,5,9), origem (I/A), tipo de volume (U/E), dias, quantidade, tipo de depósito do avulso, reabastecimento automático, UD parcial, prefixo da fila RF |
 | `EZSEPEX_CAB` | Bloqueio | Por depósito + remessa |
 | `ZSEPEX_EXP` | Autorização (**criar na SU21, não vem pelo abapGit**) | ACTVT (01 liberar, 03 exibir, 16 regularizar, 85 desfazer) + LGNUM |
-| `ZSEPEX` | Mensagens | 000 a 050 |
+| `ZSEPEX` | Mensagens | 000 a 052 |
 
 ### Código
 
@@ -113,7 +113,11 @@ Ver `alteracoes/README.md`. Aplicar depois do pull e da ativação do pacote.
   (mensagem 027) até o encarregado resolver pela ZSEPEX02.
 - Regra do armazém na OT de regularização (mesma da separação normal e da paletização do
   monitor): **paletes inteiros** saem das posições com UD (`ZSEPEX_T_PAR_LT`, só UD com
-  saldo igual ou maior que a paletização `MLGN-LHMG1`); a **fração de palete** sai do
+  saldo igual ou maior que a paletização da MLGN, primeira das três linhas LHMG1/2/3
+  preenchida, convertida da unidade LHME para a unidade do item pela MD_CONVERT_MATERIAL_UNIT
+  ou, se ela falhar, pelos fatores da MARM; sem conversão possível o material é tratado como
+  sem paletização e a ZSEPEX02 avisa com a mensagem 052, 051 quando a MLGN está vazia); a
+  **fração de palete** sai do
   **avulso** (`LGTYP_AVS`, posição fixa da MLGT, sem UD). Se o avulso não cobre e
   `REAB_AUTO = X`, o Express cria o reabastecimento NT/OT 919 pela mesma função do botão
   Palletização do monitor (`ZFWM_REABASTECIMENTO`, um palete para o avulso) e deixa o item

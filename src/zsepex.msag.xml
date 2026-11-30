@@ -314,6 +314,18 @@
      <MSGNR>050</MSGNR>
      <TEXT>OT &amp;1: fila RF mantida (&amp;2) - fila do tipo &amp;3 não configurada na ZSEPEX_T_PAR</TEXT>
     </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>051</MSGNR>
+     <TEXT>Mat. &amp;1 lote &amp;2: sem paletização na MLGN do depósito &amp;3; tudo tratado como avulso</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>P</SPRSL>
+     <ARBGB>ZSEPEX</ARBGB>
+     <MSGNR>052</MSGNR>
+     <TEXT>Mat. &amp;1 lote &amp;2: paletização &amp;3 sem conversão p/ &amp;4; tudo tratado como avulso</TEXT>
+    </T100>
    </T100>
   </asx:values>
  </asx:abap>

@@ -54,6 +54,7 @@ FUNCTION zsepex_cria_ot_regul.
         lv_falta_avs TYPE zsepex_qtd,
         lv_falta_pal TYPE zsepex_qtd,
         lv_lhmg1   TYPE zsepex_qtd,
+        lv_palet_txt TYPE string,
         lv_tbnum   TYPE tbnum,
         lv_tanum_r TYPE tanum,
         lv_msg     TYPE bapi_msg,
@@ -119,8 +120,8 @@ FUNCTION zsepex_cria_ot_regul.
         IF lv_pend <= 0.
           CONTINUE.
         ENDIF.
-        CLEAR: lt_ud, lv_falta, lv_falta_avs, lv_lhmg1, lv_sem_quant, lv_indisp,
-               lv_qtd_ot, lv_qtd_bloq, lv_ex_ot, lv_ex_bloq.
+        CLEAR: lt_ud, lv_falta, lv_falta_avs, lv_lhmg1, lv_palet_txt, lv_sem_quant,
+               lv_indisp, lv_qtd_ot, lv_qtd_bloq, lv_ex_ot, lv_ex_bloq.
         zcl_sepex_ud=>selecionar( EXPORTING iv_lgnum = i_lgnum
                                             iv_matnr = ls_itm-matnr
                                             iv_werks = ls_itm-werks
@@ -135,12 +136,25 @@ FUNCTION zsepex_cria_ot_regul.
                                             ev_falta = lv_falta
                                             ev_falta_avulso = lv_falta_avs
                                             ev_lhmg1 = lv_lhmg1
+                                            ev_palet_txt = lv_palet_txt
                                             ev_sem_quant  = lv_sem_quant
                                             ev_qtd_indisp = lv_indisp
                                             ev_qtd_ot     = lv_qtd_ot
                                             ev_qtd_bloq   = lv_qtd_bloq
                                             ev_exemplo_ot   = lv_ex_ot
                                             ev_exemplo_bloq = lv_ex_bloq ).
+        " Sem paletização utilizável: tudo sai como avulso. Avisa o motivo
+        " (MLGN vazia ou unidade da paletização sem conversão para a do item)
+        IF lv_lhmg1 = 0.
+          IF lv_palet_txt IS INITIAL.
+            lo_log->add_msg( iv_msgty = 'W' iv_msgno = '051' iv_msgv1 = ls_itm-matnr
+                             iv_msgv2 = ls_itm-charg iv_msgv3 = i_lgnum ).
+          ELSE.
+            lo_log->add_msg( iv_msgty = 'W' iv_msgno = '052' iv_msgv1 = ls_itm-matnr
+                             iv_msgv2 = ls_itm-charg iv_msgv3 = lv_palet_txt
+                             iv_msgv4 = ls_itm-meins ).
+          ENDIF.
+        ENDIF.
         LOOP AT lt_ud INTO ls_ud.
           " Vincula a UD ao item da remessa (campo LGORT guarda o do item)
           ls_ud-lgort = ls_itm-lgort.

@@ -41,6 +41,8 @@ CLASS zcl_sepex_ud DEFINITION
         !ev_falta  TYPE zsepex_qtd
         !ev_falta_avulso TYPE zsepex_qtd
         !ev_lhmg1  TYPE zsepex_qtd
+        "! paletização como está na MLGN (ex.: "100 FD"), vazio = sem
+        !ev_palet_txt TYPE string
         "! X = nenhum quant do lote nos tipos de origem nem no avulso
         !ev_sem_quant TYPE xfeld
         "! quants do lote descartados por OT aberta ou posição bloqueada
@@ -53,15 +55,33 @@ CLASS zcl_sepex_ud DEFINITION
       RAISING
         zcx_sepex.
 
-    "! Converte quantidade entre unidades do material
+    "! Converte quantidade entre unidades do material. Se a conversão
+    "! não existe, devolve a quantidade sem converter (ev_ok = space).
     CLASS-METHODS converter
       IMPORTING
         !iv_matnr      TYPE matnr
         !iv_de         TYPE meins
         !iv_para       TYPE meins
         !iv_menge      TYPE zsepex_qtd
+      EXPORTING
+        !ev_ok         TYPE xfeld
       RETURNING
         VALUE(rv_qtd)  TYPE zsepex_qtd.
+
+    "! Paletização do material no depósito (MLGN): primeira das três
+    "! linhas com quantidade (LHMG1/2/3), unidade LHME vazia = unidade
+    "! base. ev_lhmg sai convertida para iv_meins (0 = sem paletização ou
+    "! sem conversão); ev_palet_txt é o valor da MLGN ("100 FD").
+    CLASS-METHODS ler_paletizacao
+      IMPORTING
+        !iv_lgnum     TYPE lgnum
+        !iv_matnr     TYPE matnr
+        !iv_meins     TYPE meins
+      EXPORTING
+        !ev_lhmg      TYPE zsepex_qtd
+        !ev_palet_txt TYPE string
+        "! X = MLGN tem paletização mas não há conversão para iv_meins
+        !ev_sem_conv  TYPE xfeld.
 
   PROTECTED SECTION.
   PRIVATE SECTION.
@@ -99,9 +119,16 @@ ENDCLASS.
 CLASS zcl_sepex_ud IMPLEMENTATION.
 
   METHOD converter.
-    DATA: lv_in  TYPE ekpo-menge,
-          lv_out TYPE ekpo-menge.
+    DATA: lv_in    TYPE ekpo-menge,
+          lv_out   TYPE ekpo-menge,
+          lv_meins TYPE meins,
+          lv_umrez_de   TYPE marm-umrez,
+          lv_umren_de   TYPE marm-umren,
+          lv_umrez_para TYPE marm-umrez,
+          lv_umren_para TYPE marm-umren,
+          lv_base  TYPE p LENGTH 16 DECIMALS 6.
 
+    ev_ok = 'X'.
     IF iv_de = iv_para OR iv_de IS INITIAL OR iv_para IS INITIAL.
       rv_qtd = iv_menge.
       RETURN.
@@ -119,10 +146,81 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
         error_in_application = 1
         error                = 2
         OTHERS               = 3.
-    IF sy-subrc <> 0.
-      rv_qtd = iv_menge.
-    ELSE.
+    IF sy-subrc = 0 AND ( lv_out <> 0 OR iv_menge = 0 ).
       rv_qtd = lv_out.
+      RETURN.
+    ENDIF.
+
+    " Função standard sem conversão: fatores da MARM (unidade base = 1/1)
+    SELECT SINGLE meins FROM mara INTO lv_meins WHERE matnr = iv_matnr.
+    lv_umrez_de = 1. lv_umren_de = 1. lv_umrez_para = 1. lv_umren_para = 1.
+    IF iv_de <> lv_meins.
+      SELECT SINGLE umrez umren FROM marm INTO (lv_umrez_de, lv_umren_de)
+        WHERE matnr = iv_matnr AND meinh = iv_de.
+      IF sy-subrc <> 0 OR lv_umren_de = 0.
+        CLEAR ev_ok.
+      ENDIF.
+    ENDIF.
+    IF iv_para <> lv_meins.
+      SELECT SINGLE umrez umren FROM marm INTO (lv_umrez_para, lv_umren_para)
+        WHERE matnr = iv_matnr AND meinh = iv_para.
+      IF sy-subrc <> 0 OR lv_umrez_para = 0.
+        CLEAR ev_ok.
+      ENDIF.
+    ENDIF.
+    IF ev_ok = space.
+      rv_qtd = iv_menge.
+      RETURN.
+    ENDIF.
+    lv_base = iv_menge * lv_umrez_de / lv_umren_de.
+    rv_qtd  = lv_base * lv_umren_para / lv_umrez_para.
+  ENDMETHOD.
+
+  METHOD ler_paletizacao.
+    DATA: BEGIN OF ls_mlgn,
+            lhmg1 TYPE mlgn-lhmg1,
+            lhme1 TYPE mlgn-lhme1,
+            lhmg2 TYPE mlgn-lhmg2,
+            lhme2 TYPE mlgn-lhme2,
+            lhmg3 TYPE mlgn-lhmg3,
+            lhme3 TYPE mlgn-lhme3,
+          END OF ls_mlgn,
+          lv_lhmg  TYPE zsepex_qtd,
+          lv_lhme  TYPE meins,
+          lv_ok    TYPE xfeld,
+          lv_qtd_c TYPE c LENGTH 20.
+
+    CLEAR: ev_lhmg, ev_palet_txt, ev_sem_conv.
+    SELECT SINGLE lhmg1 lhme1 lhmg2 lhme2 lhmg3 lhme3
+      FROM mlgn INTO ls_mlgn
+      WHERE matnr = iv_matnr
+        AND lgnum = iv_lgnum.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    IF ls_mlgn-lhmg1 > 0.
+      lv_lhmg = ls_mlgn-lhmg1. lv_lhme = ls_mlgn-lhme1.
+    ELSEIF ls_mlgn-lhmg2 > 0.
+      lv_lhmg = ls_mlgn-lhmg2. lv_lhme = ls_mlgn-lhme2.
+    ELSEIF ls_mlgn-lhmg3 > 0.
+      lv_lhmg = ls_mlgn-lhmg3. lv_lhme = ls_mlgn-lhme3.
+    ELSE.
+      RETURN.
+    ENDIF.
+    " Unidade da paletização vazia = unidade base do material
+    IF lv_lhme IS INITIAL.
+      SELECT SINGLE meins FROM mara INTO lv_lhme WHERE matnr = iv_matnr.
+    ENDIF.
+    WRITE lv_lhmg TO lv_qtd_c UNIT lv_lhme LEFT-JUSTIFIED.
+    CONDENSE lv_qtd_c.
+    ev_palet_txt = |{ lv_qtd_c } { lv_lhme }|.
+
+    ev_lhmg = converter( EXPORTING iv_matnr = iv_matnr iv_de = lv_lhme
+                                   iv_para  = iv_meins iv_menge = lv_lhmg
+                         IMPORTING ev_ok = lv_ok ).
+    IF lv_ok = space OR ev_lhmg <= 0.
+      CLEAR ev_lhmg.
+      ev_sem_conv = 'X'.
     ENDIF.
   ENDMETHOD.
 
@@ -222,12 +320,11 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
           lv_resto  TYPE zsepex_qtd,
           lv_fracao TYPE zsepex_qtd,
           lv_qtd    TYPE zsepex_qtd,
-          lv_lhmg1  TYPE zsepex_qtd,
-          lv_meins_wm TYPE meins.
+          lv_lhmg1  TYPE zsepex_qtd.
     FIELD-SYMBOLS <ls_lqua> TYPE ty_lqua.
 
-    CLEAR: et_ud, ev_falta, ev_falta_avulso, ev_lhmg1, ev_sem_quant, ev_qtd_indisp,
-           ev_qtd_ot, ev_qtd_bloq, ev_exemplo_ot, ev_exemplo_bloq.
+    CLEAR: et_ud, ev_falta, ev_falta_avulso, ev_lhmg1, ev_palet_txt, ev_sem_quant,
+           ev_qtd_indisp, ev_qtd_ot, ev_qtd_bloq, ev_exemplo_ot, ev_exemplo_bloq.
     lv_resto = iv_menge.
     IF lv_resto <= 0.
       RETURN.
@@ -302,16 +399,10 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    " Quantidade por UD (palete cheio) e unidade WM do material
-    SELECT SINGLE lhmg1 lhme1 FROM mlgn INTO (lv_lhmg1, lv_meins_wm)
-      WHERE matnr = iv_matnr
-        AND lgnum = iv_lgnum.
-    IF sy-subrc = 0 AND lv_lhmg1 > 0.
-      lv_lhmg1 = converter( iv_matnr = iv_matnr iv_de = lv_meins_wm
-                            iv_para = iv_meins iv_menge = lv_lhmg1 ).
-    ELSE.
-      CLEAR lv_lhmg1.
-    ENDIF.
+    " Quantidade por UD (palete cheio) na unidade do item
+    ler_paletizacao( EXPORTING iv_lgnum = iv_lgnum iv_matnr = iv_matnr
+                               iv_meins = iv_meins
+                     IMPORTING ev_lhmg = lv_lhmg1 ev_palet_txt = ev_palet_txt ).
     ev_lhmg1 = lv_lhmg1.
 
     " Quantidades na unidade do item; prioridade do tipo de depósito;

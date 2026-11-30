@@ -38,6 +38,7 @@ TYPES: BEGIN OF ty_saida,
          qtd_pend   TYPE zsepex_qtd,
          meins      TYPE meins,
          qtd_palete TYPE zsepex_qtd,
+         palet_mlgn TYPE c LENGTH 20,
          tanum      TYPE tanum,
          lenum      TYPE lenum,
          lgtor      TYPE lgtor,
@@ -466,8 +467,7 @@ FORM f_montar_saida.
         lv_lgbzo TYPE lgbzo,
         lv_idx   TYPE i,
         lv_tem_ot TYPE xfeld,
-        lv_lhmg1 TYPE zsepex_qtd,
-        lv_lhme1 TYPE meins,
+        lv_palet_txt TYPE string,
         lt_saida_msg LIKE gt_saida.
 
   " Mensagens já acumuladas pelas ações ficam no fim
@@ -534,17 +534,15 @@ FORM f_montar_saida.
       ls_saida-status_txt = zcl_sepex_controle=>texto_status( ls_itm-status ).
       SELECT SINGLE maktx FROM makt INTO ls_saida-maktx
         WHERE matnr = ls_itm-matnr AND spras = sy-langu.
-      " Paletização (MLGN LHMG1/LHME1) na unidade do item: é o que separa
-      " palete fechado (posições) de fração (avulso)
-      CLEAR: lv_lhmg1, lv_lhme1.
-      SELECT SINGLE lhmg1 lhme1 FROM mlgn INTO (lv_lhmg1, lv_lhme1)
-        WHERE matnr = ls_itm-matnr AND lgnum = ls_cab-lgnum.
-      IF sy-subrc = 0 AND lv_lhmg1 > 0.
-        ls_saida-qtd_palete = zcl_sepex_ud=>converter( iv_matnr = ls_itm-matnr
-                                                       iv_de    = lv_lhme1
-                                                       iv_para  = ls_itm-meins
-                                                       iv_menge = lv_lhmg1 ).
-      ENDIF.
+      " Paletização (MLGN) na unidade do item: é o que separa palete
+      " fechado (posições) de fração (avulso). 0 com MLGN preenchida =
+      " unidade da paletização sem conversão para a unidade do item
+      zcl_sepex_ud=>ler_paletizacao( EXPORTING iv_lgnum = ls_cab-lgnum
+                                               iv_matnr = ls_itm-matnr
+                                               iv_meins = ls_itm-meins
+                                     IMPORTING ev_lhmg      = ls_saida-qtd_palete
+                                               ev_palet_txt = lv_palet_txt ).
+      ls_saida-palet_mlgn = lv_palet_txt.
       APPEND ls_saida TO gt_saida.
     ENDLOOP.
   ENDLOOP.
@@ -642,6 +640,10 @@ FORM f_exibir_alv.
           lo_col->set_short_text( 'Qtd palete' ).
           lo_col->set_medium_text( 'Qtd por palete' ).
           lo_col->set_long_text( 'Paletização (MLGN) na unidade do item' ).
+          lo_col ?= lo_cols->get_column( 'PALET_MLGN' ).
+          lo_col->set_short_text( 'Palet.MLGN' ).
+          lo_col->set_medium_text( 'Paletização MLGN' ).
+          lo_col->set_long_text( 'Paletização como está na MLGN (qtd + unidade)' ).
         CATCH cx_salv_not_found INTO lx_nf.
       ENDTRY.
       go_alv->display( ).
