@@ -37,6 +37,7 @@ TYPES: BEGIN OF ty_saida,
          qtd_em_ot  TYPE zsepex_qtd,
          qtd_pend   TYPE zsepex_qtd,
          meins      TYPE meins,
+         qtd_palete TYPE zsepex_qtd,
          tanum      TYPE tanum,
          lenum      TYPE lenum,
          lgtor      TYPE lgtor,
@@ -57,6 +58,8 @@ TYPES: BEGIN OF ty_ot_lista,
          matnr   TYPE matnr,
          charg   TYPE charg_d,
          vlenr   TYPE lenum,
+         vltyp   TYPE ltap-vltyp,
+         vlpla   TYPE ltap-vlpla,
          vsolm   TYPE zsepex_qtd,
          nistm   TYPE zsepex_qtd,
          ndifa   TYPE zsepex_qtd,
@@ -463,6 +466,8 @@ FORM f_montar_saida.
         lv_lgbzo TYPE lgbzo,
         lv_idx   TYPE i,
         lv_tem_ot TYPE xfeld,
+        lv_lhmg1 TYPE zsepex_qtd,
+        lv_lhme1 TYPE meins,
         lt_saida_msg LIKE gt_saida.
 
   " Mensagens já acumuladas pelas ações ficam no fim
@@ -529,6 +534,17 @@ FORM f_montar_saida.
       ls_saida-status_txt = zcl_sepex_controle=>texto_status( ls_itm-status ).
       SELECT SINGLE maktx FROM makt INTO ls_saida-maktx
         WHERE matnr = ls_itm-matnr AND spras = sy-langu.
+      " Paletização (MLGN LHMG1/LHME1) na unidade do item: é o que separa
+      " palete fechado (posições) de fração (avulso)
+      CLEAR: lv_lhmg1, lv_lhme1.
+      SELECT SINGLE lhmg1 lhme1 FROM mlgn INTO (lv_lhmg1, lv_lhme1)
+        WHERE matnr = ls_itm-matnr AND lgnum = ls_cab-lgnum.
+      IF sy-subrc = 0 AND lv_lhmg1 > 0.
+        ls_saida-qtd_palete = zcl_sepex_ud=>converter( iv_matnr = ls_itm-matnr
+                                                       iv_de    = lv_lhme1
+                                                       iv_para  = ls_itm-meins
+                                                       iv_menge = lv_lhmg1 ).
+      ENDIF.
       APPEND ls_saida TO gt_saida.
     ENDLOOP.
   ENDLOOP.
@@ -622,6 +638,10 @@ FORM f_exibir_alv.
           lo_col->set_short_text( 'Fila RF' ).
           lo_col->set_medium_text( 'Fila RF' ).
           lo_col->set_long_text( 'Fila RF da OT de regularização' ).
+          lo_col ?= lo_cols->get_column( 'QTD_PALETE' ).
+          lo_col->set_short_text( 'Qtd palete' ).
+          lo_col->set_medium_text( 'Qtd por palete' ).
+          lo_col->set_long_text( 'Paletização (MLGN) na unidade do item' ).
         CATCH cx_salv_not_found INTO lx_nf.
       ENDTRY.
       go_alv->display( ).
@@ -738,7 +758,14 @@ FORM f_listar_ots.
            lgtor TYPE lgtor,
            lgbzo TYPE lgbzo,
            bdatu TYPE ltak-bdatu,
-         END OF lty_ltak.
+         END OF lty_ltak,
+         BEGIN OF lty_ltap,
+           lgnum TYPE lgnum,
+           tanum TYPE tanum,
+           tapos TYPE tapos,
+           vltyp TYPE ltap-vltyp,
+           vlpla TYPE ltap-vlpla,
+         END OF lty_ltap.
   DATA: lo_sel    TYPE REF TO cl_salv_selections,
         lt_rows   TYPE salv_t_row,
         lv_row    TYPE i,
@@ -750,6 +777,8 @@ FORM f_listar_ots.
         ls_lista  TYPE ty_ot_lista,
         lt_ltak   TYPE STANDARD TABLE OF lty_ltak,
         ls_ltak   TYPE lty_ltak,
+        lt_ltap   TYPE STANDARD TABLE OF lty_ltap,
+        ls_ltap   TYPE lty_ltap,
         lo_cols   TYPE REF TO cl_salv_columns_table,
         lo_col    TYPE REF TO cl_salv_column_table,
         lo_events TYPE REF TO cl_salv_events_table,
@@ -805,6 +834,13 @@ FORM f_listar_ots.
     WHERE lgnum = p_lgnum
       AND tanum = gt_ots-tanum.
   SORT lt_ltak BY lgnum tanum.
+  " Posição de origem de cada item (tipo de depósito / posição da UD)
+  SELECT lgnum tanum tapos vltyp vlpla
+    FROM ltap INTO TABLE lt_ltap
+    FOR ALL ENTRIES IN gt_ots
+    WHERE lgnum = p_lgnum
+      AND tanum = gt_ots-tanum.
+  SORT lt_ltap BY lgnum tanum tapos.
   LOOP AT gt_ots ASSIGNING <ls_lista>.
     READ TABLE lt_ltak INTO ls_ltak WITH KEY lgnum = p_lgnum tanum = <ls_lista>-tanum
                                     BINARY SEARCH.
@@ -814,6 +850,12 @@ FORM f_listar_ots.
       <ls_lista>-lgtor = ls_ltak-lgtor.
       <ls_lista>-lgbzo = ls_ltak-lgbzo.
       <ls_lista>-bdatu = ls_ltak-bdatu.
+    ENDIF.
+    READ TABLE lt_ltap INTO ls_ltap WITH KEY lgnum = p_lgnum tanum = <ls_lista>-tanum
+                                             tapos = <ls_lista>-tapos BINARY SEARCH.
+    IF sy-subrc = 0.
+      <ls_lista>-vltyp = ls_ltap-vltyp.
+      <ls_lista>-vlpla = ls_ltap-vlpla.
     ENDIF.
   ENDLOOP.
   SORT gt_ots BY vbeln tanum tapos.
@@ -834,6 +876,14 @@ FORM f_listar_ots.
           lo_col->set_short_text( 'Tipo' ).
           lo_col->set_medium_text( 'Tipo da OT' ).
           lo_col->set_long_text( 'Tipo da OT (palete inteiro / avulso)' ).
+          lo_col ?= lo_cols->get_column( 'VLTYP' ).
+          lo_col->set_short_text( 'TpDep orig' ).
+          lo_col->set_medium_text( 'Tipo dep. origem' ).
+          lo_col->set_long_text( 'Tipo de depósito de origem da UD' ).
+          lo_col ?= lo_cols->get_column( 'VLPLA' ).
+          lo_col->set_short_text( 'Pos.origem' ).
+          lo_col->set_medium_text( 'Posição de origem' ).
+          lo_col->set_long_text( 'Posição de origem da UD' ).
           lo_col ?= lo_cols->get_column( 'PQUIT' ).
           lo_col->set_short_text( 'Item conf' ).
           lo_col->set_medium_text( 'Item confirmado' ).
