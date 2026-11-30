@@ -25,8 +25,9 @@ FUNCTION zsepex_cria_ot_regul.
 * As OTs ficam abertas (reservam as UDs) até a confirmação no RF.
 * Portão/zona: cada OT recebe no cabeçalho (LTAK-LGTOR/LGBZO) o portão/
 * zona do cabeçalho Express (padrão: o da remessa de transferência) e vai
-* para a fila RF do portão: paletes FILA_PAL_PREF_D_portão (ex. PC_D_001),
-* avulso FILA_AVS_PREF_D_portão (ex. AV_D_001).
+* para a fila RF fixa do tipo: paletes FILA_PAL (SEPARA), avulso FILA_AVS
+* (AVULSO), da ZSEPEX_T_PAR. Quantidade de palete fechado nunca sai do
+* avulso: o AVS só cobre a fração (resto da paletização).
 * Regra do armazém (ZCL_SEPEX_UD): paletes inteiros das posições, fração
 * de palete do avulso (LGTYP_AVS). Se o avulso não cobre e REAB_AUTO = X,
 * cria o reabastecimento NT/OT 919 (ZFWM_REABASTECIMENTO) e deixa o item
@@ -80,7 +81,7 @@ FUNCTION zsepex_cria_ot_regul.
   TYPES: BEGIN OF lty_criada,
            tanum   TYPE tanum,
            inteira TYPE xfeld,
-           pref    TYPE zsepex_fila_reg_pref,
+           pref    TYPE zsepex_fila_reg,
            tipo    TYPE c LENGTH 10,
            qtd     TYPE i,
          END OF lty_criada.
@@ -263,8 +264,8 @@ FUNCTION zsepex_cria_ot_regul.
       ENDIF.
 
       " Duas OTs por remessa, como o Monitor de Carga separa palete x
-      " avulso: paletes inteiros (fila PC_D_portão) e frações de palete /
-      " avulso (fila AV_D_portão)
+      " avulso: paletes inteiros (fila SEPARA) e frações de palete /
+      " avulso (fila AVULSO)
       LOOP AT lt_ud_all INTO ls_ud.
         IF ls_ud-inteira = 'X'.
           APPEND ls_ud TO lt_ud_pal.
@@ -279,7 +280,7 @@ FUNCTION zsepex_cria_ot_regul.
                                                                    is_par   = ls_par
                                                                    it_ud    = lt_ud_pal ).
         ls_criada-inteira = 'X'.
-        ls_criada-pref    = ls_par-fila_pal_pref.
+        ls_criada-pref    = ls_par-fila_pal.
         ls_criada-tipo    = 'paletes'.
         ls_criada-qtd     = lines( lt_ud_pal ).
         APPEND ls_criada TO lt_criadas.
@@ -307,7 +308,7 @@ FUNCTION zsepex_cria_ot_regul.
           ENDTRY.
         ENDIF.
         IF ls_criada-tanum IS NOT INITIAL.
-          ls_criada-pref = ls_par-fila_avs_pref.
+          ls_criada-pref = ls_par-fila_avs.
           ls_criada-tipo = 'avulso'.
           ls_criada-qtd  = lines( lt_ud_avs ).
           APPEND ls_criada TO lt_criadas.
@@ -328,12 +329,12 @@ FUNCTION zsepex_cria_ot_regul.
                                                           iv_tanum     = lv_tanum
                                                           iv_lgtor     = lv_lgtor
                                                           iv_lgbzo     = lv_lgbzo
-                                                          iv_fila_pref = ls_criada-pref
+                                                          iv_fila      = ls_criada-pref
                                                           iv_commit    = space ).
               lo_log->add_msg( iv_msgty = 'S' iv_msgno = '040' iv_msgv1 = lv_tanum
                                iv_msgv2 = lv_lgtor iv_msgv3 = lv_lgbzo iv_msgv4 = lv_queue ).
               IF ls_criada-pref IS INITIAL.
-                " Sem prefixo na ZSEPEX_T_PAR (FILA_PAL_PREF / FILA_AVS_PREF)
+                " Sem fila na ZSEPEX_T_PAR (FILA_PAL / FILA_AVS)
                 " a OT fica na fila determinada pelo WM
                 lo_log->add_msg( iv_msgty = 'W' iv_msgno = '050' iv_msgv1 = lv_tanum
                                  iv_msgv2 = lv_queue iv_msgv3 = ls_criada-tipo ).

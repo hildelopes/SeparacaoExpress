@@ -19,8 +19,8 @@ PARAMETERS: p_lgnum TYPE lgnum            DEFAULT 'DFC' OBLIGATORY,
             p_avs   TYPE zsepex_lgtyp_avs DEFAULT 'AVS',
             p_reab  TYPE zsepex_reab_auto DEFAULT 'X',
             p_udpar TYPE zsepex_ud_parcial,
-            p_prefp TYPE zsepex_fila_reg_pref DEFAULT 'PC',
-            p_prefa TYPE zsepex_fila_reg_pref DEFAULT 'AV',
+            p_filap TYPE zsepex_fila_reg DEFAULT 'SEPARA',
+            p_filaa TYPE zsepex_fila_reg DEFAULT 'AVULSO',
             p_dias  TYPE zsepex_dias      DEFAULT 7,
             p_email TYPE ad_smtpadr,
             p_ativo TYPE xfeld            DEFAULT 'X'.
@@ -71,8 +71,8 @@ FORM f_carregar.
   ls_par-lgtyp_avs     = p_avs.
   ls_par-reab_auto     = p_reab.
   ls_par-ud_parcial    = p_udpar.
-  ls_par-fila_pal_pref = p_prefp.
-  ls_par-fila_avs_pref = p_prefa.
+  ls_par-fila_pal      = p_filap.
+  ls_par-fila_avs      = p_filaa.
   ls_par-dias_alerta   = p_dias.
   ls_par-email_dest    = p_email.
   ls_par-ativo         = p_ativo.
@@ -114,8 +114,8 @@ FORM f_carregar.
   WRITE: / '  Tipo dep. avulso  :', ls_par-lgtyp_avs.
   WRITE: / '  Reabast. automát. :', ls_par-reab_auto.
   WRITE: / '  UD parcial        :', ls_par-ud_parcial.
-  WRITE: / '  Fila paletes      :', ls_par-fila_pal_pref, '_D_<portão>'.
-  WRITE: / '  Fila avulso       :', ls_par-fila_avs_pref, '_D_<portão>'.
+  WRITE: / '  Fila paletes      :', ls_par-fila_pal.
+  WRITE: / '  Fila avulso       :', ls_par-fila_avs.
   WRITE: / '  Dias alerta       :', ls_par-dias_alerta.
   WRITE: / '  E-mail            :', ls_par-email_dest.
   WRITE: / '  Ativo             :', ls_par-ativo.

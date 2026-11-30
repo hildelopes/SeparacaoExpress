@@ -3,7 +3,7 @@
  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
   <asx:values>
    <DD04V>
-    <ROLLNAME>ZSEPEX_FILA_REG_PREF</ROLLNAME>
+    <ROLLNAME>ZSEPEX_FILA_REG</ROLLNAME>
     <DDLANGUAGE>P</DDLANGUAGE>
     <DATATYPE>CHAR</DATATYPE>
     <LENG>000010</LENG>
@@ -12,11 +12,11 @@
     <SCRLEN1>10</SCRLEN1>
     <SCRLEN2>20</SCRLEN2>
     <SCRLEN3>40</SCRLEN3>
-    <DDTEXT>Separação Express - prefixo da fila RF por portão (OT de regularização)</DDTEXT>
-    <REPTEXT>Pref.fila RF</REPTEXT>
-    <SCRTEXT_S>Pref.fila</SCRTEXT_S>
-    <SCRTEXT_M>Prefixo fila RF/portão</SCRTEXT_M>
-    <SCRTEXT_L>Prefixo da fila RF por portão (PREF_D_portão)</SCRTEXT_L>
+    <DDTEXT>Separação Express - fila RF da OT de regularização</DDTEXT>
+    <REPTEXT>Fila RF</REPTEXT>
+    <SCRTEXT_S>Fila RF</SCRTEXT_S>
+    <SCRTEXT_M>Fila RF regulariz.</SCRTEXT_M>
+    <SCRTEXT_L>Fila RF da OT de regularização (LRF1)</SCRTEXT_L>
     <DTELMASTER>P</DTELMASTER>
    </DD04V>
   </asx:values>

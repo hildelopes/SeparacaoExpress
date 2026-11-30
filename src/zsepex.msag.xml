@@ -312,7 +312,7 @@
      <SPRSL>P</SPRSL>
      <ARBGB>ZSEPEX</ARBGB>
      <MSGNR>050</MSGNR>
-     <TEXT>OT &amp;1: fila RF mantida (&amp;2) - prefixo de fila (&amp;3) não configurado na ZSEPEX_T_PAR</TEXT>
+     <TEXT>OT &amp;1: fila RF mantida (&amp;2) - fila do tipo &amp;3 não configurada na ZSEPEX_T_PAR</TEXT>
     </T100>
    </T100>
   </asx:values>

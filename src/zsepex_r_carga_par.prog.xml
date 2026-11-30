@@ -136,14 +136,14 @@
    </item>
    <item>
     <ID>S</ID>
-    <KEY>P_PREFA</KEY>
-    <ENTRY>Prefixo fila RF avulso</ENTRY>
+    <KEY>P_FILAA</KEY>
+    <ENTRY>Fila RF OT avulso</ENTRY>
     <LENGTH>22</LENGTH>
    </item>
    <item>
     <ID>S</ID>
-    <KEY>P_PREFP</KEY>
-    <ENTRY>Prefixo fila RF paletes</ENTRY>
+    <KEY>P_FILAP</KEY>
+    <ENTRY>Fila RF OT paletes</ENTRY>
     <LENGTH>23</LENGTH>
    </item>
    <item>

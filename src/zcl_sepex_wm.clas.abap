@@ -98,9 +98,9 @@ CLASS zcl_sepex_wm DEFINITION
         zcx_sepex.
 
     "! Aplica portão/zona ao cabeçalho da OT (LTAK-LGTOR/LGBZO, campos
-    "! informativos: LT21/LT23, impressão, RF) e, se IV_FILA_PREF informado,
-    "! move a OT para a fila RF do portão (PREF_D_portão, L_RFMON_TO_REASSIGN,
-    "! convenção do Monitor de Separação de Carga). Só OT aberta.
+    "! informativos: LT21/LT23, impressão, RF) e, se IV_FILA informada,
+    "! move a OT para essa fila RF (L_RFMON_TO_REASSIGN): SEPARA para
+    "! palete fechado, AVULSO para fração (ZSEPEX_T_PAR). Só OT aberta.
     "! IV_COMMIT = X: COMMIT próprio; espaço: o chamador faz o COMMIT.
     "! Erro só na fila: portão/zona ficam gravados e a exceção é msg 041.
     "! Devolve a fila final da OT.
@@ -110,7 +110,7 @@ CLASS zcl_sepex_wm DEFINITION
         !iv_tanum       TYPE tanum
         !iv_lgtor       TYPE lgtor
         !iv_lgbzo       TYPE lgbzo OPTIONAL
-        !iv_fila_pref   TYPE zsepex_fila_reg_pref OPTIONAL
+        !iv_fila        TYPE zsepex_fila_reg OPTIONAL
         !iv_commit      TYPE xfeld DEFAULT 'X'
       RETURNING
         VALUE(rv_queue) TYPE lrf_queue
@@ -538,14 +538,11 @@ CLASS zcl_sepex_wm IMPLEMENTATION.
           varkey       = lv_varkey.
     ENDIF.
 
-    " 2) Fila RF do portão (convenção do monitor: PREF_D_portão)
-    IF iv_fila_pref IS NOT INITIAL.
-      lv_nome = |{ iv_fila_pref }_D_{ iv_lgtor }|.
-      IF strlen( lv_nome ) > 10.
-        lv_erro_fila = 'X'.
-        lv_msg = 'nome da fila com mais de 10 caracteres'.
-      ELSE.
-        lv_queue = lv_nome.
+    " 2) Fila RF fixa por tipo de OT (ZSEPEX_T_PAR-FILA_PAL / FILA_AVS)
+    IF iv_fila IS NOT INITIAL.
+      lv_nome  = iv_fila.
+      lv_queue = iv_fila.
+      IF 1 = 1.
         IF lv_queue <> lv_queue_atual.
           CALL FUNCTION 'L_RFMON_TO_REASSIGN'
             EXPORTING

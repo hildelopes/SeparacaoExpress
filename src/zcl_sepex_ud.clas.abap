@@ -220,6 +220,7 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
           ls_rlgtyp LIKE LINE OF lr_lgtyp,
           ls_ud     TYPE zsepex_s_ud,
           lv_resto  TYPE zsepex_qtd,
+          lv_fracao TYPE zsepex_qtd,
           lv_qtd    TYPE zsepex_qtd,
           lv_lhmg1  TYPE zsepex_qtd,
           lv_meins_wm TYPE meins.
@@ -350,13 +351,20 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
       CLEAR <ls_lqua>-verme.
     ENDLOOP.
 
-    " 2ª passada: resto a partir do avulso (qualquer quant do lote)
+    " 2ª passada: só a FRAÇÃO de palete a partir do avulso. Quantidade de
+    " palete fechado nunca sai do AVS: se faltou palete nas posições, fica
+    " pendente (msg 035). Sem paletização, o avulso cobre tudo.
+    IF lv_lhmg1 > 0.
+      lv_fracao = lv_resto MOD lv_lhmg1.
+    ELSE.
+      lv_fracao = lv_resto.
+    ENDIF.
     LOOP AT lt_lqua ASSIGNING <ls_lqua> WHERE avulso = 'X' AND verme > 0.
-      IF lv_resto <= 0.
+      IF lv_fracao <= 0.
         EXIT.
       ENDIF.
-      IF <ls_lqua>-verme >= lv_resto.
-        lv_qtd = lv_resto.
+      IF <ls_lqua>-verme >= lv_fracao.
+        lv_qtd = lv_fracao.
       ELSE.
         lv_qtd = <ls_lqua>-verme.
       ENDIF.
@@ -365,7 +373,8 @@ CLASS zcl_sepex_ud IMPLEMENTATION.
       ls_ud-menge = lv_qtd.
       ls_ud-meins = iv_meins.
       APPEND ls_ud TO et_ud.
-      lv_resto = lv_resto - lv_qtd.
+      lv_resto  = lv_resto - lv_qtd.
+      lv_fracao = lv_fracao - lv_qtd.
       <ls_lqua>-verme = <ls_lqua>-verme - lv_qtd.
     ENDLOOP.
 

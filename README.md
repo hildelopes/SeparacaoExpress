@@ -26,7 +26,7 @@ docs/                  especificação, análises, decisões, apresentação e r
 
 | Objeto | Tipo | Descrição |
 |---|---|---|
-| `ZSEPEX_T_PAR` | Tabela (C) | Parâmetros por depósito: tipo/área/posição virtual, tipo de movimento da regularização, OT imediata, tipo de depósito do avulso (`LGTYP_AVS`), reabastecimento automático (`REAB_AUTO`), UD parcial (`UD_PARCIAL`), prefixos das filas RF por portão (`FILA_PAL_PREF` paletes, `FILA_AVS_PREF` avulso), dias de alerta, e-mails, ativo |
+| `ZSEPEX_T_PAR` | Tabela (C) | Parâmetros por depósito: tipo/área/posição virtual, tipo de movimento da regularização, OT imediata, tipo de depósito do avulso (`LGTYP_AVS`), reabastecimento automático (`REAB_AUTO`), UD parcial (`UD_PARCIAL`), filas RF das OTs de regularização (`FILA_PAL` paletes, `FILA_AVS` avulso), dias de alerta, e-mails, ativo |
 | `ZSEPEX_T_PAR_LT` | Tabela (C) | Tipos de depósito de origem da regularização, com prioridade (ex.: DIA, DTA, XDC, DII) |
 | `ZSEPEX_T_CAB` | Tabela (A) | Processo Express por remessa de saída: origem (I/A), id de origem, carga, grupo, portão/zona de expedição (`LGTOR`/`LGBZO`), status, datas |
 | `ZSEPEX_T_ITM` | Tabela (A) | Itens de lote da remessa: quantidade, OT virtual, quantidade regularizada, status |
@@ -73,8 +73,8 @@ Fase 1b (ainda não no repositório): RF Express `ZSEPEXRF` e adaptação do `ZW
 |---|---|---|
 | 0 | **SU21** | **Antes do pull.** Criar o objeto `ZSEPEX_EXP` na classe `AAAB`, texto "Separação Express - execução", campos `ACTVT` e `LGNUM`, atividades permitidas 01, 03, 16, 85. Salvar na request, clicar em "Gerar posteriormente SAP_ALL" (ou `RSUSR406`), logoff/logon. O SUSO não está em `src/` porque o import via abapGit gravou o objeto sem campos e o SAP_ALL regenerado trava a correção (ver `docs/referencia_zsepex_exp.suso.xml` só como referência). Leva o objeto para QAS/PRD pela request de transporte. |
 | 1 | **SLG0** | Objeto `ZSEPEX`, subobjeto `EXPRESS` |
-| 2 | **SE54** | Gerar manutenção SM30 para `ZSEPEX_T_PAR` e `ZSEPEX_T_PAR_LT` (grupo de funções `ZSEPEX_TMG`). Depois de um pull que acrescente campos à `ZSEPEX_T_PAR` (como `LGTYP_AVS`, `REAB_AUTO`, `UD_PARCIAL`, `FILA_PAL_PREF`, `FILA_AVS_PREF`), regerar a manutenção na SE54 |
-| 3 | **SM30** (ou `ZSEPEX_R_CARGA_PAR` na SE38, que grava tudo abaixo) | `ZSEPEX_T_PAR`: `LGNUM = DFC`, `LGTYP_VIRT = 9EX`, `LGBER_VIRT = 001`, `LGPLA_VIRT = EXPRESS`, `BWLVS_REG` = tipo de movimento WM da regularização, `OT_IMEDIATA = X`, `LGTYP_AVS = AVS` (tipo de depósito do avulso, posição fixa da MLGT), `REAB_AUTO = X` (cria NT/OT 919 quando o avulso não cobre), `UD_PARCIAL` em branco (não tira fração de palete de UD de posição), `FILA_PAL_PREF = PC` e `FILA_AVS_PREF = AV` (OT de paletes inteiros vai para `PC_D_<portão>` e OT de avulso para `AV_D_<portão>`, filas cadastradas na LRF1; em branco não mexe na fila), `DIAS_ALERTA = 7`, e-mails separados por `;`, `ATIVO = X`. `ZSEPEX_T_PAR_LT`: `DIA`, `DTA`, `XDC`, `DII` com prioridade |
+| 2 | **SE54** | Gerar manutenção SM30 para `ZSEPEX_T_PAR` e `ZSEPEX_T_PAR_LT` (grupo de funções `ZSEPEX_TMG`). Depois de um pull que acrescente campos à `ZSEPEX_T_PAR` (como `LGTYP_AVS`, `REAB_AUTO`, `UD_PARCIAL`, `FILA_PAL`, `FILA_AVS`), regerar a manutenção na SE54 |
+| 3 | **SM30** (ou `ZSEPEX_R_CARGA_PAR` na SE38, que grava tudo abaixo) | `ZSEPEX_T_PAR`: `LGNUM = DFC`, `LGTYP_VIRT = 9EX`, `LGBER_VIRT = 001`, `LGPLA_VIRT = EXPRESS`, `BWLVS_REG` = tipo de movimento WM da regularização, `OT_IMEDIATA = X`, `LGTYP_AVS = AVS` (tipo de depósito do avulso, posição fixa da MLGT), `REAB_AUTO = X` (cria NT/OT 919 quando o avulso não cobre), `UD_PARCIAL` em branco (não tira fração de palete de UD de posição), `FILA_PAL = SEPARA` e `FILA_AVS = AVULSO` (fila RF fixa da OT de paletes inteiros e da OT de avulso, cadastradas na LRF1; em branco não mexe na fila), `DIAS_ALERTA = 7`, e-mails separados por `;`, `ATIVO = X`. `ZSEPEX_T_PAR_LT`: `DIA`, `DTA`, `XDC`, `DII` com prioridade |
 | 4 | **PFCG** | Perfis com `ZSEPEX_EXP` (01 encarregado, 16 regularização, 03 consulta) e transações ZSEPEX02/03/04 |
 | 5 | **SM36** | `ZSEPEX_R_SINCRONIZAR` a cada 30 min; `ZSEPEX_R_PENDENCIAS` diário com `P_EMAIL = X` |
 
@@ -93,8 +93,9 @@ A regularização gera até duas OTs por remessa, como o Monitor de Carga separa
 uma com os paletes inteiros e outra com as frações de palete (avulso). Cada OT nasce com o
 portão/zona da remessa de transferência (`LIKP-LGTOR/LGBZO`, gravados pela tela 0101 do Monitor
 de Carga antes do Express) no cabeçalho (`LTAK-LGTOR/LGBZO`, visíveis na LT21/LT23) e vai para a
-fila RF do portão: paletes `<FILA_PAL_PREF>_D_<portão>` (ex. `PC_D_001`), avulso
-`<FILA_AVS_PREF>_D_<portão>` (ex. `AV_D_001`), filas cadastradas na LRF1. O valor fica em `ZSEPEX_T_CAB-LGTOR/LGBZO`; registros antigos
+fila RF fixa do tipo: paletes `FILA_PAL` (SEPARA), avulso `FILA_AVS` (AVULSO), filas da LRF1.
+Quantidade de palete fechado nunca sai do avulso: o AVS cobre só a fração da paletização; palete
+que falta nas posições fica pendente. O valor fica em `ZSEPEX_T_CAB-LGTOR/LGBZO`; registros antigos
 sem portão caem na remessa. No ZSEPEX02 o botão **Portão/Zona** redefine para as remessas
 selecionadas: remessa (só sem saída de mercadoria, senão mensagem 039), cabeçalho Express e
 OTs de regularização abertas (portão/zona + fila). A tela padrão de destino da LM05 continua
