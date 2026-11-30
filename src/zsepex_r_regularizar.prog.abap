@@ -11,7 +11,8 @@
 *&  - Filtros sem o número da carga: remessa, grupo, origem/nº do processo,
 *&    data da separação virtual, portão, material, lote, OT e UD de
 *&    regularização, e "só itens em aberto"
-*&  - Botões no ALV: Criar OTs e Sincronizar para as remessas marcadas
+*&  - Botões no ALV: Criar OTs e Sincronizar para as remessas marcadas;
+*&    OTs: popup com todas as OTs de regularização (abertas e confirmadas)
 *&  - Botão Portão/Zona (ALV): define portão e zona de expedição para as
 *&    remessas selecionadas: cabeçalho Express, remessa (só sem saída) e
 *&    OTs de regularização abertas (LTAK-LGTOR/LGBZO + fila RF do portão:
@@ -47,8 +48,32 @@ TYPES: BEGIN OF ty_saida,
          dias       TYPE i,
          msg        TYPE bapi_msg,
        END OF ty_saida.
+TYPES: BEGIN OF ty_ot_lista,
+         vbeln   TYPE vbeln_vl,
+         posnr   TYPE posnr_vl,
+         tanum   TYPE tanum,
+         tapos   TYPE tapos,
+         tipo    TYPE c LENGTH 7,
+         matnr   TYPE matnr,
+         charg   TYPE charg_d,
+         vlenr   TYPE lenum,
+         vsolm   TYPE zsepex_qtd,
+         nistm   TYPE zsepex_qtd,
+         ndifa   TYPE zsepex_qtd,
+         meins   TYPE meins,
+         pquit   TYPE xfeld,
+         kquit   TYPE xfeld,
+         queue   TYPE lrf_queue,
+         lgtor   TYPE lgtor,
+         lgbzo   TYPE lgbzo,
+         bdatu   TYPE ltak-bdatu,
+         qdatu   TYPE datum,
+         qname   TYPE uname,
+       END OF ty_ot_lista.
 DATA: gt_saida TYPE STANDARD TABLE OF ty_saida,
-      go_alv   TYPE REF TO cl_salv_table.
+      gt_ots   TYPE STANDARD TABLE OF ty_ot_lista,
+      go_alv   TYPE REF TO cl_salv_table,
+      go_alv_ot TYPE REF TO cl_salv_table.
 
 *----------------------------------------------------------------------*
 * Botões do ALV (Portão/Zona)
@@ -57,22 +82,13 @@ CLASS lcl_handler DEFINITION.
   PUBLIC SECTION.
     METHODS on_added_function FOR EVENT added_function OF cl_salv_events
       IMPORTING e_salv_function.
+    METHODS on_ot_link_click FOR EVENT link_click OF cl_salv_events_table
+      IMPORTING row column.
 ENDCLASS.
 
-CLASS lcl_handler IMPLEMENTATION.
-  METHOD on_added_function.
-    CASE e_salv_function.
-      WHEN 'PORTAO'.
-        PERFORM f_portao_zona.
-      WHEN 'CRIAR_OT'.
-        PERFORM f_acao_selecao USING 'C'.
-      WHEN 'SINCRONIZAR'.
-        PERFORM f_acao_selecao USING 'S'.
-    ENDCASE.
-  ENDMETHOD.
-ENDCLASS.
 
 DATA: go_handler TYPE REF TO lcl_handler.
+" (implementação da classe no fim do programa, após a tela de seleção)
 
 SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE TEXT-001.
 PARAMETERS:     p_lgnum  TYPE lgnum OBLIGATORY.
@@ -547,6 +563,11 @@ FORM f_exibir_alv.
                               text     = 'Sincronizar'
                               tooltip  = 'Sincronizar as remessas selecionadas com WM/remessa'
                               position = if_salv_c_function_position=>right_of_salv_functions ).
+      lo_funcs->add_function( name     = 'OTS'
+                              icon     = '@10@'
+                              text     = 'OTs'
+                              tooltip  = 'Todas as OTs de regularização das remessas selecionadas (abertas e confirmadas)'
+                              position = if_salv_c_function_position=>right_of_salv_functions ).
       lo_funcs->add_function( name     = 'PORTAO'
                               icon     = '@3P@'
                               text     = 'Portão/Zona'
@@ -694,6 +715,152 @@ FORM f_portao_zona.
   gt_saida = lt_msg.
   PERFORM f_montar_saida.
   go_alv->refresh( refresh_mode = if_salv_c_refresh=>full ).
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  F_LISTAR_OTS  (botão OTs)
+*&---------------------------------------------------------------------*
+*  Todas as OTs de regularização (ZSEPEX_T_OT) das remessas marcadas,
+*  abertas e confirmadas, com dados do cabeçalho WM (LTAK). Sem linha
+*  marcada: todas as remessas da lista. Clique na OT abre a LT21.
+*----------------------------------------------------------------------*
+FORM f_listar_ots.
+  TYPES: BEGIN OF lty_ltak,
+           lgnum TYPE lgnum,
+           tanum TYPE tanum,
+           kquit TYPE ltak-kquit,
+           queue TYPE lrf_queue,
+           lgtor TYPE lgtor,
+           lgbzo TYPE lgbzo,
+           bdatu TYPE ltak-bdatu,
+         END OF lty_ltak.
+  DATA: lo_sel    TYPE REF TO cl_salv_selections,
+        lt_rows   TYPE salv_t_row,
+        lv_row    TYPE i,
+        ls_saida  TYPE ty_saida,
+        lt_vbeln  TYPE STANDARD TABLE OF vbeln_vl,
+        lv_vbeln  TYPE vbeln_vl,
+        lt_ot     TYPE zsepex_t_ot_tt,
+        ls_ot     TYPE zsepex_t_ot,
+        ls_lista  TYPE ty_ot_lista,
+        lt_ltak   TYPE STANDARD TABLE OF lty_ltak,
+        ls_ltak   TYPE lty_ltak,
+        lo_cols   TYPE REF TO cl_salv_columns_table,
+        lo_col    TYPE REF TO cl_salv_column_table,
+        lo_events TYPE REF TO cl_salv_events_table,
+        lx_salv   TYPE REF TO cx_salv_error,
+        lx_nf     TYPE REF TO cx_salv_not_found.
+  FIELD-SYMBOLS <ls_lista> TYPE ty_ot_lista.
+
+  " Remessas: linhas marcadas ou, sem marcação, toda a lista
+  lo_sel  = go_alv->get_selections( ).
+  lt_rows = lo_sel->get_selected_rows( ).
+  IF lt_rows IS INITIAL.
+    LOOP AT gt_saida INTO ls_saida WHERE vbeln IS NOT INITIAL.
+      APPEND ls_saida-vbeln TO lt_vbeln.
+    ENDLOOP.
+  ELSE.
+    LOOP AT lt_rows INTO lv_row.
+      READ TABLE gt_saida INTO ls_saida INDEX lv_row.
+      IF sy-subrc = 0 AND ls_saida-vbeln IS NOT INITIAL.
+        APPEND ls_saida-vbeln TO lt_vbeln.
+      ENDIF.
+    ENDLOOP.
+  ENDIF.
+  SORT lt_vbeln.
+  DELETE ADJACENT DUPLICATES FROM lt_vbeln.
+  IF lt_vbeln IS INITIAL.
+    MESSAGE s021 DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  CLEAR gt_ots.
+  LOOP AT lt_vbeln INTO lv_vbeln.
+    lt_ot = zcl_sepex_controle=>ler_ots( iv_lgnum = p_lgnum iv_vbeln = lv_vbeln ).
+    LOOP AT lt_ot INTO ls_ot.
+      CLEAR ls_lista.
+      MOVE-CORRESPONDING ls_ot TO ls_lista.
+      IF ls_ot-inteira = 'X'.
+        ls_lista-tipo = 'Palete'.
+      ELSE.
+        ls_lista-tipo = 'Avulso'.
+      ENDIF.
+      APPEND ls_lista TO gt_ots.
+    ENDLOOP.
+  ENDLOOP.
+  IF gt_ots IS INITIAL.
+    MESSAGE 'Nenhuma OT de regularização para as remessas selecionadas' TYPE 'S' DISPLAY LIKE 'W'.
+    RETURN.
+  ENDIF.
+
+  " Cabeçalho WM: confirmação, fila, portão, zona, data de criação
+  SELECT lgnum tanum kquit queue lgtor lgbzo bdatu
+    FROM ltak INTO TABLE lt_ltak
+    FOR ALL ENTRIES IN gt_ots
+    WHERE lgnum = p_lgnum
+      AND tanum = gt_ots-tanum.
+  SORT lt_ltak BY lgnum tanum.
+  LOOP AT gt_ots ASSIGNING <ls_lista>.
+    READ TABLE lt_ltak INTO ls_ltak WITH KEY lgnum = p_lgnum tanum = <ls_lista>-tanum
+                                    BINARY SEARCH.
+    IF sy-subrc = 0.
+      <ls_lista>-kquit = ls_ltak-kquit.
+      <ls_lista>-queue = ls_ltak-queue.
+      <ls_lista>-lgtor = ls_ltak-lgtor.
+      <ls_lista>-lgbzo = ls_ltak-lgbzo.
+      <ls_lista>-bdatu = ls_ltak-bdatu.
+    ENDIF.
+  ENDLOOP.
+  SORT gt_ots BY vbeln tanum tapos.
+
+  TRY.
+      cl_salv_table=>factory( IMPORTING r_salv_table = go_alv_ot
+                              CHANGING  t_table      = gt_ots ).
+      go_alv_ot->set_screen_popup( start_column = 2 end_column = 160
+                                   start_line   = 2 end_line   = 22 ).
+      go_alv_ot->get_functions( )->set_all( abap_true ).
+      go_alv_ot->get_display_settings( )->set_list_header( 'OTs de regularização' ).
+      lo_cols = go_alv_ot->get_columns( ).
+      lo_cols->set_optimize( abap_true ).
+      TRY.
+          lo_col ?= lo_cols->get_column( 'TANUM' ).
+          lo_col->set_cell_type( if_salv_c_cell_type=>hotspot ).
+          lo_col ?= lo_cols->get_column( 'TIPO' ).
+          lo_col->set_short_text( 'Tipo' ).
+          lo_col->set_medium_text( 'Tipo da OT' ).
+          lo_col->set_long_text( 'Tipo da OT (palete inteiro / avulso)' ).
+          lo_col ?= lo_cols->get_column( 'PQUIT' ).
+          lo_col->set_short_text( 'Item conf' ).
+          lo_col->set_medium_text( 'Item confirmado' ).
+          lo_col->set_long_text( 'Item da OT confirmado' ).
+          lo_col ?= lo_cols->get_column( 'KQUIT' ).
+          lo_col->set_short_text( 'OT conf' ).
+          lo_col->set_medium_text( 'OT confirmada' ).
+          lo_col->set_long_text( 'OT confirmada (cabeçalho)' ).
+          lo_col ?= lo_cols->get_column( 'QUEUE' ).
+          lo_col->set_short_text( 'Fila RF' ).
+          lo_col->set_medium_text( 'Fila RF' ).
+          lo_col->set_long_text( 'Fila RF da OT' ).
+          lo_col ?= lo_cols->get_column( 'VSOLM' ).
+          lo_col->set_short_text( 'Qtd teór' ).
+          lo_col->set_medium_text( 'Qtd teórica' ).
+          lo_col->set_long_text( 'Quantidade teórica da OT' ).
+          lo_col ?= lo_cols->get_column( 'NISTM' ).
+          lo_col->set_short_text( 'Qtd real' ).
+          lo_col->set_medium_text( 'Qtd real' ).
+          lo_col->set_long_text( 'Quantidade real confirmada' ).
+          lo_col ?= lo_cols->get_column( 'NDIFA' ).
+          lo_col->set_short_text( 'Diferença' ).
+          lo_col->set_medium_text( 'Qtd diferença' ).
+          lo_col->set_long_text( 'Quantidade de diferença' ).
+        CATCH cx_salv_not_found INTO lx_nf.
+      ENDTRY.
+      lo_events = go_alv_ot->get_event( ).
+      SET HANDLER go_handler->on_ot_link_click FOR lo_events.
+      go_alv_ot->display( ).
+    CATCH cx_salv_error INTO lx_salv.
+      MESSAGE lx_salv TYPE 'S' DISPLAY LIKE 'E'.
+  ENDTRY.
 ENDFORM.
 
 *&---------------------------------------------------------------------*
@@ -846,3 +1013,30 @@ FORM f_aplicar_portao_remessa USING    pv_vbeln TYPE vbeln_vl
       APPEND ls_msg TO ct_msg.
   ENDTRY.
 ENDFORM.
+
+*----------------------------------------------------------------------*
+* Implementação dos eventos do ALV (depois da tela de seleção, usa P_LGNUM)
+*----------------------------------------------------------------------*
+CLASS lcl_handler IMPLEMENTATION.
+  METHOD on_added_function.
+    CASE e_salv_function.
+      WHEN 'PORTAO'.
+        PERFORM f_portao_zona.
+      WHEN 'CRIAR_OT'.
+        PERFORM f_acao_selecao USING 'C'.
+      WHEN 'SINCRONIZAR'.
+        PERFORM f_acao_selecao USING 'S'.
+      WHEN 'OTS'.
+        PERFORM f_listar_ots.
+    ENDCASE.
+  ENDMETHOD.
+
+  METHOD on_ot_link_click.
+    DATA ls_ot TYPE ty_ot_lista.
+    READ TABLE gt_ots INTO ls_ot INDEX row.
+    CHECK sy-subrc = 0 AND column = 'TANUM' AND ls_ot-tanum IS NOT INITIAL.
+    SET PARAMETER ID 'LGN' FIELD p_lgnum.
+    SET PARAMETER ID 'TAN' FIELD ls_ot-tanum.
+    CALL TRANSACTION 'LT21' AND SKIP FIRST SCREEN.
+  ENDMETHOD.
+ENDCLASS.
